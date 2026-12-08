@@ -498,7 +498,6 @@ namespace FormulaRacer
 
             Vector3 start = Track.PointAt(0f);
             Vector3 right = Track.RightAt(0f);
-            Vector3 tangent = Track.TangentAt(0f);
             var complex = new GameObject(circuitName.Replace(" ", "") + "_PitAndPaddock").transform;
             complex.SetParent(PropsRoot, false);
             complex.position = start + right * 39f;
