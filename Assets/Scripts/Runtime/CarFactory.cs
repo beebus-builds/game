@@ -8,6 +8,8 @@ namespace FormulaRacer
     /// </summary>
     public static class CarFactory
     {
+        private static Mesh _proceduralTyreMesh;
+
         public static Car Create(WorldBuilder world, int slot, bool isPlayer,
                                  TeamInfo team, float maxSpeed)
         {
@@ -442,7 +444,9 @@ namespace FormulaRacer
             var tire = new GameObject("RoundedSlickTyre");
             tire.layer = Car.CarLayer;
             tire.transform.SetParent(spin, false);
-            tire.AddComponent<MeshFilter>().sharedMesh = BuildTyreMesh(0.43f, 0.145f, 32, 12);
+            if (_proceduralTyreMesh == null)
+                _proceduralTyreMesh = BuildTyreMesh(0.43f, 0.145f, 32, 12);
+            tire.AddComponent<MeshFilter>().sharedMesh = _proceduralTyreMesh;
             tire.AddComponent<MeshRenderer>().sharedMaterial = tireMat;
 
             // Metallic inner barrel and a ventilated brake disc sit inside the rounded tyre.
