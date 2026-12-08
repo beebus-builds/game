@@ -52,6 +52,7 @@ namespace FormulaRacer
             CreateMenuStage();
             CreateBarriers();
             CreateFence();
+            CreateTracksideDetails();
             // Distribute spectator venues around the full circuit, alternating sides.
             // Keep clear of the start/finish complex and avoid clustering stands together.
             int standCount = Mathf.Clamp(Mathf.RoundToInt(Track.Length / 520f), 10, 24);
@@ -373,6 +374,78 @@ namespace FormulaRacer
                 mesh.RecalculateBounds();
                 var go = MeshFactory.MeshObject("Fence", mesh, FenceMat, 11, false);
                 go.transform.SetParent(Root, false);
+            }
+        }
+
+
+        /// <summary>Marshal posts and elevated broadcast cameras distributed around the lap.</summary>
+        private void CreateTracksideDetails()
+        {
+            Material marshalPaint = Mat(new Color(1f, 0.72f, 0.08f), 0.05f, 0.28f);
+            Material postWhite = Mat(new Color(0.88f, 0.90f, 0.92f), 0.08f, 0.34f);
+            Material cameraDark = Mat(new Color(0.035f, 0.045f, 0.06f), 0.45f, 0.62f);
+            Material cameraLens = Mat(new Color(0.08f, 0.20f, 0.28f), 0.55f, 0.82f);
+
+            // A marshal station every ~300 m, alternating sides to avoid visual repetition.
+            int marshalCount = Mathf.Clamp(Mathf.RoundToInt(Track.Length / 300f), 12, 28);
+            for (int i = 0; i < marshalCount; i++)
+            {
+                float d = Track.Length * (i + 0.5f) / marshalCount;
+                float side = i % 2 == 0 ? -1f : 1f;
+                Vector3 point = Track.PointAt(d);
+                Vector3 right = Track.RightAt(d);
+                Vector3 tangent = Track.TangentAt(d);
+                Vector3 position = point + right * (side * (FormulaRacer.Track.BarrierOffset + 7.5f));
+                position.y = Mathf.Max(0f, point.y);
+                var station = new GameObject("MarshalPost_" + (i + 1).ToString("00")).transform;
+                station.SetParent(PropsRoot, false);
+                station.SetPositionAndRotation(position, Quaternion.LookRotation(tangent, Vector3.up));
+
+                Part(station, PrimitiveType.Cube, "RaisedPlatform", new Vector3(0f, 0.22f, 0f),
+                     Vector3.zero, new Vector3(3.8f, 0.44f, 3.0f), ConcreteMat);
+                Part(station, PrimitiveType.Cube, "MarshalShelter", new Vector3(0f, 1.75f, 0f),
+                     Vector3.zero, new Vector3(2.8f, 2.7f, 2.25f), marshalPaint);
+                Part(station, PrimitiveType.Cube, "ShelterWindow", new Vector3(0f, 1.85f, 1.14f),
+                     Vector3.zero, new Vector3(1.8f, 1.0f, 0.06f), cameraLens);
+                Part(station, PrimitiveType.Cube, "ShelterRoof", new Vector3(0f, 3.15f, 0f),
+                     Vector3.zero, new Vector3(3.15f, 0.22f, 2.55f), cameraDark);
+                Part(station, PrimitiveType.Cube, "NumberPanel", new Vector3(0f, 2.55f, 1.18f),
+                     Vector3.zero, new Vector3(1.0f, 0.42f, 0.08f), postWhite);
+                CreateText(station, (i + 1).ToString("00"), new Vector3(0f, 2.55f, 1.235f),
+                           Quaternion.identity, 0.035f, Color.black, TextAnchor.MiddleCenter);
+                Part(station, PrimitiveType.Cylinder, "FlagPole", new Vector3(1.45f, 2.35f, -0.7f),
+                     Vector3.zero, new Vector3(0.07f, 1.65f, 0.07f), MetalMat);
+                Part(station, PrimitiveType.Cube, "YellowFlag", new Vector3(1.8f, 3.05f, -0.7f),
+                     new Vector3(0f, 0f, -8f), new Vector3(0.8f, 0.48f, 0.06f), marshalPaint);
+            }
+
+            // Broadcast cameras sit above fence height with a clear view down the racing line.
+            int cameraCount = Mathf.Clamp(Mathf.RoundToInt(Track.Length / 520f), 8, 18);
+            for (int i = 0; i < cameraCount; i++)
+            {
+                float d = Track.Length * (i + 0.25f) / cameraCount;
+                float side = i % 2 == 0 ? 1f : -1f;
+                Vector3 point = Track.PointAt(d);
+                Vector3 right = Track.RightAt(d);
+                Vector3 tangent = Track.TangentAt(d);
+                Vector3 position = point + right * (side * (FormulaRacer.Track.BarrierOffset + 10.5f));
+                position.y = Mathf.Max(0f, point.y);
+                var platform = new GameObject("BroadcastCamera_" + (i + 1).ToString("00")).transform;
+                platform.SetParent(PropsRoot, false);
+                platform.SetPositionAndRotation(position, Quaternion.LookRotation(-right * side, Vector3.up));
+
+                Part(platform, PrimitiveType.Cube, "CameraDeck", new Vector3(0f, 4.0f, 0f),
+                     Vector3.zero, new Vector3(3.2f, 0.28f, 2.6f), DarkMat);
+                for (int leg = -1; leg <= 1; leg += 2)
+                    Part(platform, PrimitiveType.Cube, "SupportLeg",
+                         new Vector3(leg * 1.15f, 2.0f, 0f), Vector3.zero,
+                         new Vector3(0.16f, 3.8f, 0.16f), MetalMat);
+                Part(platform, PrimitiveType.Cube, "CameraBody", new Vector3(0f, 4.85f, 0.35f),
+                     Vector3.zero, new Vector3(1.05f, 0.72f, 1.35f), cameraDark);
+                Part(platform, PrimitiveType.Cylinder, "CameraLens", new Vector3(0f, 4.82f, 1.12f),
+                     new Vector3(90f, 0f, 0f), new Vector3(0.42f, 0.52f, 0.42f), cameraLens);
+                Part(platform, PrimitiveType.Cube, "CameraMonitor", new Vector3(-0.85f, 4.55f, -0.2f),
+                     Vector3.zero, new Vector3(0.65f, 0.48f, 0.12f), cameraLens);
             }
         }
 
