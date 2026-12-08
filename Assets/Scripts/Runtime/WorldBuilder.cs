@@ -18,6 +18,8 @@ namespace FormulaRacer
         public PhysicsMaterial BarrierPhysics;
 
         private Material _baseMat;
+        private Material[] CrowdShirtMats;
+        private Material CrowdSkinMat;
         public Transform MenuStage;
         private static readonly Color[] BoardColors =
         {
@@ -123,6 +125,15 @@ namespace FormulaRacer
             DarkMat = Mat(new Color(0.055f, 0.06f, 0.075f), 0.55f, 0.45f);
             MetalMat = Mat(new Color(0.62f, 0.64f, 0.68f), 0.85f, 0.65f);
             CrowdMat = Mat(Color.white, 0f, 0.2f, TextureFactory.Crowd());
+            CrowdShirtMats = new[]
+            {
+                Mat(new Color(0.82f, 0.12f, 0.12f), 0.05f, 0.25f),
+                Mat(new Color(0.10f, 0.30f, 0.78f), 0.05f, 0.25f),
+                Mat(new Color(0.95f, 0.68f, 0.08f), 0.05f, 0.25f),
+                Mat(new Color(0.10f, 0.58f, 0.34f), 0.05f, 0.25f),
+                Mat(new Color(0.88f, 0.88f, 0.86f), 0.05f, 0.25f)
+            };
+            CrowdSkinMat = Mat(new Color(0.72f, 0.49f, 0.34f), 0f, 0.22f);
             ConcreteMat = AssetLibrary.PBR("Concrete", new Color(0.68f, 0.69f, 0.71f), 0.05f, 0.24f, 2f, 2f, 0.7f);
             TreeMat = Mat(new Color(0.12f, 0.36f, 0.16f), 0f, 0.1f);
             TreeMat2 = Mat(new Color(0.18f, 0.46f, 0.20f), 0f, 0.1f);
@@ -418,15 +429,6 @@ namespace FormulaRacer
             crowdRoot.rotation = root.rotation;
             var cheeringArms = new System.Collections.Generic.List<Transform>();
             var wavingFlags = new System.Collections.Generic.List<Transform>();
-            Material[] shirts =
-            {
-                Mat(new Color(0.82f, 0.12f, 0.12f), 0.05f, 0.25f),
-                Mat(new Color(0.10f, 0.30f, 0.78f), 0.05f, 0.25f),
-                Mat(new Color(0.95f, 0.68f, 0.08f), 0.05f, 0.25f),
-                Mat(new Color(0.10f, 0.58f, 0.34f), 0.05f, 0.25f),
-                Mat(new Color(0.88f, 0.88f, 0.86f), 0.05f, 0.25f)
-            };
-            Material skin = Mat(new Color(0.72f, 0.49f, 0.34f), 0f, 0.22f);
             var rng = new System.Random(Mathf.RoundToInt(progress * 17f) + 410);
             for (int row = 0; row < 3; row++)
             {
@@ -439,18 +441,18 @@ namespace FormulaRacer
                     fan.SetParent(crowdRoot, false);
                     fan.localPosition = new Vector3(x, y, z);
                     fan.localRotation = Quaternion.Euler(0f, (float)rng.NextDouble() * 14f - 7f, 0f);
-                    Material shirt = shirts[rng.Next(shirts.Length)];
+                    Material shirt = CrowdShirtMats[rng.Next(CrowdShirtMats.Length)];
                     Part(fan, PrimitiveType.Capsule, "FanBody", new Vector3(0f, 0.46f, 0f),
                          Vector3.zero, new Vector3(0.38f, 0.48f, 0.28f), shirt);
                     Part(fan, PrimitiveType.Sphere, "FanHead", new Vector3(0f, 1.02f, 0f),
-                         Vector3.zero, new Vector3(0.29f, 0.32f, 0.29f), skin);
+                         Vector3.zero, new Vector3(0.29f, 0.32f, 0.29f), CrowdSkinMat);
                     for (int arm = -1; arm <= 1; arm += 2)
                     {
                         var pivot = new GameObject("CheeringArm").transform;
                         pivot.SetParent(fan, false);
                         pivot.localPosition = new Vector3(arm * 0.20f, 0.76f, 0f);
                         Part(pivot, PrimitiveType.Capsule, "Arm", new Vector3(arm * 0.02f, 0.22f, 0f),
-                             new Vector3(0f, 0f, arm * -24f), new Vector3(0.12f, 0.34f, 0.12f), skin);
+                             new Vector3(0f, 0f, arm * -24f), new Vector3(0.12f, 0.34f, 0.12f), CrowdSkinMat);
                         cheeringArms.Add(pivot);
                     }
                 }
