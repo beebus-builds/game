@@ -59,6 +59,7 @@ namespace FormulaRacer
                 float side = i % 2 == 0 ? -1f : 1f;
                 CreateGrandstand(progress, side, 52f);
             }
+            CreatePitComplex();
             CreateGantry();
             CreateTrees();
             CreateMountains();
@@ -410,13 +411,160 @@ namespace FormulaRacer
                 }
             }
 
-            // Coloured crowd fascia and a track-facing sign make every venue read as a race circuit.
+            // Individually modelled low-poly fans replace the flat crowd billboard.
+            var cheeringArms = new System.Collections.Generic.List<Transform>();
+            var wavingFlags = new System.Collections.Generic.List<Transform>();
+            Material[] shirts =
+            {
+                Mat(new Color(0.82f, 0.12f, 0.12f), 0.05f, 0.25f),
+                Mat(new Color(0.10f, 0.30f, 0.78f), 0.05f, 0.25f),
+                Mat(new Color(0.95f, 0.68f, 0.08f), 0.05f, 0.25f),
+                Mat(new Color(0.10f, 0.58f, 0.34f), 0.05f, 0.25f),
+                Mat(new Color(0.88f, 0.88f, 0.86f), 0.05f, 0.25f)
+            };
+            Material skin = Mat(new Color(0.72f, 0.49f, 0.34f), 0f, 0.22f);
+            var rng = new System.Random(Mathf.RoundToInt(progress * 17f) + 410);
+            for (int row = 0; row < 3; row++)
+            {
+                float y = 2.0f + row * 1.45f;
+                float z = 5.7f - row * 1.72f;
+                for (int col = 0; col < 6; col++)
+                {
+                    float x = -21f + col * 8.4f + (row % 2) * 1.2f;
+                    var fan = new GameObject("3D_Spectator").transform;
+                    fan.SetParent(root, false);
+                    fan.localPosition = new Vector3(x, y, z);
+                    fan.localRotation = Quaternion.Euler(0f, (float)rng.NextDouble() * 14f - 7f, 0f);
+                    Material shirt = shirts[rng.Next(shirts.Length)];
+                    Part(fan, PrimitiveType.Capsule, "FanBody", new Vector3(0f, 0.46f, 0f),
+                         Vector3.zero, new Vector3(0.38f, 0.48f, 0.28f), shirt);
+                    Part(fan, PrimitiveType.Sphere, "FanHead", new Vector3(0f, 1.02f, 0f),
+                         Vector3.zero, new Vector3(0.29f, 0.32f, 0.29f), skin);
+                    for (int arm = -1; arm <= 1; arm += 2)
+                    {
+                        var pivot = new GameObject("CheeringArm").transform;
+                        pivot.SetParent(fan, false);
+                        pivot.localPosition = new Vector3(arm * 0.20f, 0.76f, 0f);
+                        Part(pivot, PrimitiveType.Capsule, "Arm", new Vector3(arm * 0.02f, 0.22f, 0f),
+                             new Vector3(0f, 0f, arm * -24f), new Vector3(0.12f, 0.34f, 0.12f), skin);
+                        cheeringArms.Add(pivot);
+                    }
+                }
+            }
+
+            // Track-facing flags use individual transforms so the cloth visibly waves.
+            for (int flag = -1; flag <= 1; flag += 2)
+            {
+                Vector3 polePos = new Vector3(flag * 26f, 5.3f, 7.5f);
+                Part(root, PrimitiveType.Cylinder, "FlagPole", polePos + Vector3.up * 1.6f,
+                     Vector3.zero, new Vector3(0.055f, 1.6f, 0.055f), MetalMat);
+                var cloth = Part(root, PrimitiveType.Cube, "WavingFlag",
+                     polePos + new Vector3(flag * 0.9f, 2.75f, 0f),
+                     new Vector3(0f, 0f, flag * -4f), new Vector3(1.8f, 0.95f, 0.035f),
+                     flag < 0 ? BarrierRedMat : BoardMat);
+                wavingFlags.Add(cloth.transform);
+            }
+
             Part(root, PrimitiveType.Cube, "StandSign",
                  new Vector3(0f, 7.9f, 8.0f), Vector3.zero,
                  new Vector3(25f, 1.0f, 0.28f), BoardMat);
             CreateText(root, "GRAND PRIX  •  RACE DAY",
                  new Vector3(0f, 7.88f, 8.17f), Quaternion.identity,
                  0.085f, Color.white, TextAnchor.MiddleCenter);
+
+            var crowdMotion = root.gameObject.AddComponent<CrowdAnimator>();
+            crowdMotion.Initialize(cheeringArms.ToArray(), wavingFlags.ToArray());
+        }
+
+        private void CreatePitComplex()
+        {
+            TrackCatalog.Entry circuit = TrackCatalog.Selected;
+            string circuitName = circuit.Name;
+            bool streetCircuit = circuitName == "Monaco" || circuitName == "Singapore" ||
+                circuitName == "Las Vegas" || circuitName == "Baku" || circuitName == "Jeddah" ||
+                circuitName == "Miami" || circuitName == "Abu Dhabi" || circuitName == "Albert Park";
+            Color accent = streetCircuit ? new Color(0.12f, 0.18f, 0.27f) :
+                                             new Color(0.18f, 0.22f, 0.25f);
+            Material facade = Mat(accent, 0.18f, 0.48f);
+            Material glass = Mat(new Color(0.10f, 0.23f, 0.34f), 0.35f, 0.82f);
+            Material garage = Mat(new Color(0.045f, 0.055f, 0.07f), 0.15f, 0.35f);
+            Material trim = Mat(new Color(0.86f, 0.13f, 0.12f), 0.2f, 0.55f);
+
+            Vector3 start = Track.PointAt(0f);
+            Vector3 right = Track.RightAt(0f);
+            Vector3 tangent = Track.TangentAt(0f);
+            var complex = new GameObject(circuitName.Replace(" ", "") + "_PitAndPaddock").transform;
+            complex.SetParent(PropsRoot, false);
+            complex.position = start + right * 39f;
+            complex.rotation = Quaternion.LookRotation(tangent, Vector3.up);
+
+            float upperHeight = streetCircuit ? 13.5f : 9.5f;
+            Part(complex, PrimitiveType.Cube, "PitBuildingBase", new Vector3(0f, 4.2f, 0f),
+                 Vector3.zero, new Vector3(105f, 8.4f, 19f), facade);
+            Part(complex, PrimitiveType.Cube, "PitRoof", new Vector3(0f, 8.55f, 0f),
+                 Vector3.zero, new Vector3(108f, 0.55f, 21f), DarkMat);
+            Part(complex, PrimitiveType.Cube, "RaceControlUpper", new Vector3(0f, upperHeight, -5.5f),
+                 Vector3.zero, new Vector3(42f, 5.2f, 8f), facade);
+            Part(complex, PrimitiveType.Cube, "ControlGlass", new Vector3(0f, upperHeight + 0.1f, -1.35f),
+                 Vector3.zero, new Vector3(39f, 2.5f, 0.18f), glass);
+            Part(complex, PrimitiveType.Cube, "PitSignBand", new Vector3(0f, 7.7f, 9.65f),
+                 Vector3.zero, new Vector3(103f, 0.75f, 0.28f), trim);
+
+            for (int bay = 0; bay < 10; bay++)
+            {
+                float x = -45f + bay * 10f;
+                Part(complex, PrimitiveType.Cube, "GarageDoor", new Vector3(x, 2.65f, 9.72f),
+                     Vector3.zero, new Vector3(8.9f, 5.0f, 0.18f), garage);
+                Part(complex, PrimitiveType.Cube, "GarageHeader", new Vector3(x, 5.25f, 9.84f),
+                     Vector3.zero, new Vector3(9.0f, 0.28f, 0.2f), trim);
+                Part(complex, PrimitiveType.Cube, "GarageWindow", new Vector3(x, 6.35f, 9.72f),
+                     Vector3.zero, new Vector3(8.5f, 0.8f, 0.16f), glass);
+                CreateText(complex, "PIT " + (bay + 1),
+                    new Vector3(x, 5.62f, 9.92f), Quaternion.identity,
+                    0.045f, Color.white, TextAnchor.MiddleCenter);
+            }
+
+            // Timing tower and hospitality blocks give each selected venue a recognisable paddock silhouette.
+            var tower = new GameObject("TimingTower").transform;
+            tower.SetParent(complex, false);
+            tower.localPosition = new Vector3(54f, 0f, -2f);
+            Part(tower, PrimitiveType.Cube, "Tower", new Vector3(0f, streetCircuit ? 13f : 10f, 0f),
+                 Vector3.zero, new Vector3(12f, streetCircuit ? 26f : 20f, 14f), facade);
+            for (int floor = 0; floor < 5; floor++)
+                Part(tower, PrimitiveType.Cube, "TowerWindowBand",
+                     new Vector3(0f, 5f + floor * 3.5f, 7.08f), Vector3.zero,
+                     new Vector3(10.8f, 1.1f, 0.12f), glass);
+            CreateText(tower, circuitName.ToUpperInvariant(),
+                new Vector3(0f, streetCircuit ? 26.5f : 20.5f, 7.2f),
+                Quaternion.identity, 0.055f, Color.white, TextAnchor.MiddleCenter);
+            CreateText(complex, circuit.GrandPrix.ToUpperInvariant(),
+                new Vector3(0f, 8.0f, 10.0f), Quaternion.identity,
+                0.065f, Color.white, TextAnchor.MiddleCenter);
+
+            if (streetCircuit)
+            {
+                for (int block = 0; block < 4; block++)
+                {
+                    float x = -58f + block * 28f;
+                    float h = 22f + (block % 2) * 9f;
+                    Part(complex, PrimitiveType.Cube, "CircuitCityBlock",
+                         new Vector3(x, h * 0.5f, -23f), Vector3.zero,
+                         new Vector3(23f, h, 12f), facade);
+                    for (int floor = 0; floor < 5; floor++)
+                        Part(complex, PrimitiveType.Cube, "CityWindowBand",
+                             new Vector3(x, 4f + floor * 4f, -16.8f), Vector3.zero,
+                             new Vector3(19f, 1.0f, 0.12f), glass);
+                }
+            }
+            else
+            {
+                Part(complex, PrimitiveType.Cube, "PaddockHospitality",
+                     new Vector3(-57f, 5.5f, -18f), Vector3.zero,
+                     new Vector3(24f, 11f, 13f), facade);
+                Part(complex, PrimitiveType.Cube, "HospitalityGlass",
+                     new Vector3(-57f, 6.5f, -11.35f), Vector3.zero,
+                     new Vector3(21f, 5.2f, 0.12f), glass);
+            }
         }
 
         private void CreateGantry()
