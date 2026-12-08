@@ -237,3 +237,8 @@ python Tools/make_trailer.py
 ```
 
 The result is `Dist/Video/FormulaRacer_Trailer.mp4`.
+
+
+## Android Bluetooth Duels
+
+An Android-only Bluetooth Classic RFCOMM lobby is available from the Duels screen. Pair phones in Android Settings, host from one phone, then connect from the other phone's paired-device list. The Bluetooth socket layer supports local message exchange and host fan-out; synchronized car simulation, race start, lap timing, and results remain future multiplayer work. See [Android Bluetooth Duels](Docs/ANDROID_BLUETOOTH_DUELS.md).
