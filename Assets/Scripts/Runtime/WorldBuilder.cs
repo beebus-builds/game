@@ -412,6 +412,10 @@ namespace FormulaRacer
             }
 
             // Individually modelled low-poly fans replace the flat crowd billboard.
+            var crowdRoot = new GameObject("AnimatedCrowd").transform;
+            crowdRoot.SetParent(Root, false);
+            crowdRoot.position = basePos;
+            crowdRoot.rotation = root.rotation;
             var cheeringArms = new System.Collections.Generic.List<Transform>();
             var wavingFlags = new System.Collections.Generic.List<Transform>();
             Material[] shirts =
@@ -432,7 +436,7 @@ namespace FormulaRacer
                 {
                     float x = -21f + col * 8.4f + (row % 2) * 1.2f;
                     var fan = new GameObject("3D_Spectator").transform;
-                    fan.SetParent(root, false);
+                    fan.SetParent(crowdRoot, false);
                     fan.localPosition = new Vector3(x, y, z);
                     fan.localRotation = Quaternion.Euler(0f, (float)rng.NextDouble() * 14f - 7f, 0f);
                     Material shirt = shirts[rng.Next(shirts.Length)];
@@ -456,9 +460,9 @@ namespace FormulaRacer
             for (int flag = -1; flag <= 1; flag += 2)
             {
                 Vector3 polePos = new Vector3(flag * 26f, 5.3f, 7.5f);
-                Part(root, PrimitiveType.Cylinder, "FlagPole", polePos + Vector3.up * 1.6f,
+                Part(crowdRoot, PrimitiveType.Cylinder, "FlagPole", polePos + Vector3.up * 1.6f,
                      Vector3.zero, new Vector3(0.055f, 1.6f, 0.055f), MetalMat);
-                var cloth = Part(root, PrimitiveType.Cube, "WavingFlag",
+                var cloth = Part(crowdRoot, PrimitiveType.Cube, "WavingFlag",
                      polePos + new Vector3(flag * 0.9f, 2.75f, 0f),
                      new Vector3(0f, 0f, flag * -4f), new Vector3(1.8f, 0.95f, 0.035f),
                      flag < 0 ? BarrierRedMat : BoardMat);
@@ -472,7 +476,7 @@ namespace FormulaRacer
                  new Vector3(0f, 7.88f, 8.17f), Quaternion.identity,
                  0.085f, Color.white, TextAnchor.MiddleCenter);
 
-            var crowdMotion = root.gameObject.AddComponent<CrowdAnimator>();
+            var crowdMotion = crowdRoot.gameObject.AddComponent<CrowdAnimator>();
             crowdMotion.Initialize(cheeringArms.ToArray(), wavingFlags.ToArray());
         }
 
