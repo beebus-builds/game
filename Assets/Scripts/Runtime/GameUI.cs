@@ -88,7 +88,6 @@ namespace FormulaRacer
         private static float _lastButtonClick = -1f;
         private static string _onlineJoinCode = "";
         private static bool _bluetoothTab;
-        private static int _selectedBluetoothDevice = -1;
 
         private static readonly string[] ModeNames = { "QUICK RACE", "SINGLE RACE", "CHAMPIONSHIP", "ONLINE DUELS" };
         private static readonly string[] ModeInfo =
@@ -396,7 +395,7 @@ namespace FormulaRacer
                 TextAnchor.MiddleLeft, FontStyle.Bold);
             DrawDuelTabs(x, y + 80f, w);
             Label(new Rect(x + 46f, y + 76f, 620f, 24f),
-                "NEARBY ANDROID PHONES  \\u2022  NO INTERNET REQUIRED", 14,
+                "NEARBY ANDROID PHONES  •  NO INTERNET REQUIRED", 14,
                 Grey, TextAnchor.MiddleLeft, FontStyle.Bold);
 
             Label(new Rect(x + 54f, y + 142f, w - 108f, 30f),
@@ -411,7 +410,7 @@ namespace FormulaRacer
                 session.RefreshPairedDevices();
 
             Label(new Rect(x + 54f, y + 286f, w - 108f, 30f),
-                "PAIRED DEVICES  \\u2022  PAIR PHONES IN ANDROID SETTINGS FIRST", 15,
+                "PAIRED DEVICES  •  PAIR PHONES IN ANDROID SETTINGS FIRST", 15,
                 White, TextAnchor.MiddleLeft, FontStyle.Bold);
 
             var devices = session.PairedDevices;
@@ -441,7 +440,7 @@ namespace FormulaRacer
             if (session.IsHosting || session.IsConnected)
             {
                 Label(new Rect(x + 54f, y + 744f, 400f, 30f),
-                    (session.IsHosting ? "HOST" : "PLAYER") + "  \\u2022  " + session.ConnectedPeers + " PEER(S)",
+                    (session.IsHosting ? "HOST" : "PLAYER") + "  •  " + session.ConnectedPeers + " PEER(S)",
                     15, Green, TextAnchor.MiddleLeft, FontStyle.Bold);
                 if (Button(new Rect(x + 470f, y + 736f, 220f, 52f), "LEAVE ROOM", false))
                     session.LeaveRoom();
@@ -468,7 +467,7 @@ namespace FormulaRacer
                 TextAnchor.MiddleLeft, FontStyle.Bold);
             DrawDuelTabs(x, y + 80f, w);
             Label(new Rect(x + 46f, y + 72f, w - 470f, 24f),
-                "10-PLAYER RELAY ROOM  \\u2022  " + TrackCatalog.SelectedName.ToUpperInvariant(), 14,
+                "10-PLAYER RELAY ROOM  •  " + TrackCatalog.SelectedName.ToUpperInvariant(), 14,
                 Grey, TextAnchor.MiddleLeft, FontStyle.Bold);
 
             float blink = 0.55f + Mathf.Abs(Mathf.Sin(Time.unscaledTime * 3f)) * 0.45f;
