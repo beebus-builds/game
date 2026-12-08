@@ -1,6 +1,6 @@
 # Android Bluetooth Duels
 
-The Android build includes a Bluetooth Classic RFCOMM lobby bridge.
+The Android build includes a Bluetooth Classic RFCOMM lobby bridge. Its Java source lives in `Assets/AndroidPlugins` and is enabled for Android through its Unity plug-in importer settings.
 
 ## First-time device setup
 1. Install the same game build on each Android phone.
@@ -17,5 +17,5 @@ The Android manifest declares Bluetooth permissions for Android 11 and earlier a
 ## Current limitations
 - Android only; desktop and iOS are not supported by this bridge.
 - RFCOMM requires devices to be paired before joining.
-- One host can accept multiple peers, but performance and stability must be measured on real devices before advertising a 10-player target.
+- One host accepts up to nine remote peers (ten devices total), but Bluetooth chipset limits, throughput, and stability must be measured on real devices before advertising a 10-player target.
 - Android Bluetooth Classic may be unavailable on some devices; the lobby reports unsupported hardware rather than falling back silently.
