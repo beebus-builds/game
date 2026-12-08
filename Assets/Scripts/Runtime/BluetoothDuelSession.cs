@@ -36,7 +36,6 @@ namespace FormulaRacer
         private AndroidJavaClass _bridge;
 #endif
         private float _nextPoll;
-        private bool _permissionRequested;
 
         public static BluetoothDuelSession EnsureExists()
         {
@@ -89,9 +88,12 @@ namespace FormulaRacer
         private bool HasRuntimePermissions()
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
-            if (new AndroidJavaClass("android.os.Build$VERSION").GetStatic<int>("SDK_INT") >= 31)
-                return UnityEngine.Android.Permission.HasUserAuthorizedPermission("android.permission.BLUETOOTH_CONNECT")
-                    && UnityEngine.Android.Permission.HasUserAuthorizedPermission("android.permission.BLUETOOTH_SCAN");
+            using (var version = new AndroidJavaClass("android.os.Build$VERSION"))
+            {
+                if (version.GetStatic<int>("SDK_INT") >= 31)
+                    return UnityEngine.Android.Permission.HasUserAuthorizedPermission("android.permission.BLUETOOTH_CONNECT")
+                        && UnityEngine.Android.Permission.HasUserAuthorizedPermission("android.permission.BLUETOOTH_SCAN");
+            }
             return true;
 #else
             return false;
@@ -101,9 +103,11 @@ namespace FormulaRacer
         private void RequestRuntimePermissions()
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
-            _permissionRequested = true;
-            UnityEngine.Android.Permission.RequestUserPermission("android.permission.BLUETOOTH_CONNECT");
-            UnityEngine.Android.Permission.RequestUserPermission("android.permission.BLUETOOTH_SCAN");
+            UnityEngine.Android.Permission.RequestUserPermissions(new[]
+            {
+                "android.permission.BLUETOOTH_CONNECT",
+                "android.permission.BLUETOOTH_SCAN"
+            });
 #endif
         }
 
