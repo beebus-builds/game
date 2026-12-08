@@ -1,0 +1,35 @@
+# --- Unity generated folders -------------------------------------------------
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]serSettings/
+.utmp/
+.vs/
+.idea/
+memory/
+
+# --- Generated IDE solution/project files ------------------------------------
+*.csproj
+*.sln
+*.slnx
+*.userprefs
+*.user
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# --- OS files ----------------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Exceptions: keep an empty Builds folder path documented ----------------
+# Build output lives in Builds/ and is not committed (rebuild with
+# Assets/Editor/GameBuilder.cs).

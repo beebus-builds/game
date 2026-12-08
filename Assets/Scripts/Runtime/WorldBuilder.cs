@@ -1,0 +1,621 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace FormulaRacer
+{
+    /// <summary>Builds the complete circuit, scenery, lighting and shared materials at runtime.</summary>
+    public class WorldBuilder
+    {
+        public Track Track;
+        public Texture2D Minimap;
+        public Transform Root;
+        public Transform PropsRoot;
+        public Material RoadMat, CurbMat, GravelMat, GrassMat, LineMat;
+        public Material BarrierRedMat, BarrierWhiteMat, DarkMat, MetalMat;
+        public Material CrowdMat, ConcreteMat, TreeMat, TreeMat2, MountainMat, CloudMat, BoardMat, TrunkMat;
+        public Material FenceMat;
+        public Font Font;
+        public PhysicsMaterial BarrierPhysics;
+
+        private Material _baseMat;
+        public Transform MenuStage;
+        private static readonly Color[] BoardColors =
+        {
+            new Color(0.85f, 0.12f, 0.16f), new Color(0.10f, 0.36f, 0.85f),
+            new Color(0.95f, 0.62f, 0.08f), new Color(0.10f, 0.70f, 0.45f),
+            new Color(0.55f, 0.20f, 0.80f), new Color(0.90f, 0.90f, 0.92f),
+            new Color(0.95f, 0.30f, 0.10f), new Color(0.10f, 0.70f, 0.85f)
+        };
+
+        public void Build()
+        {
+            Root = new GameObject("FORMULA RACER WORLD").transform;
+            PropsRoot = new GameObject("Scenery").transform;
+            PropsRoot.SetParent(Root, false);
+
+            Font = LoadFont();
+            _baseMat = Resources.Load<Material>("BaseMaterial");
+            if (_baseMat == null)
+            {
+                Shader std = Shader.Find("Standard");
+                if (std == null) std = Shader.Find("Legacy Shaders/Diffuse");
+                _baseMat = new Material(std);
+            }
+
+            ConfigureQuality();
+            CreateMaterials();
+            CreateTrack();
+            CreateGround();
+            CreateStartArea();
+            CreateMenuStage();
+            CreateBarriers();
+            CreateFence();
+            int standCount = Mathf.Clamp(Mathf.RoundToInt(Track.Length / 1300f), 2, 6);
+            for (int i = 0; i < standCount; i++)
+            {
+                float progress = Track.Length * (i + 0.35f) / standCount;
+                CreateGrandstand(progress, i % 2 == 0 ? -1f : 1f, 34f);
+            }
+            CreateGantry();
+            CreateTrees();
+            CreateMountains();
+            CreateBoards();
+            CreateLighting();
+            CreateReflectionProbes();
+            CreateCrowdAudio();
+
+            StaticBatchingUtility.Combine(PropsRoot.gameObject);
+
+            Minimap = Track.CreateMinimap(256);
+        }
+
+        private static Font LoadFont()
+        {
+            Font f = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (f == null) f = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            if (f == null) f = Font.CreateDynamicFontFromOSFont(
+                new[] { "Arial", "Segoe UI", "Roboto", "Helvetica", "DejaVu Sans" }, 64);
+            return f;
+        }
+
+        private void ConfigureQuality()
+        {
+            bool mobile = Application.isMobilePlatform;
+            QualitySettings.shadows = ShadowQuality.HardOnly;
+            QualitySettings.shadowResolution = mobile ? ShadowResolution.Low : ShadowResolution.Medium;
+            QualitySettings.shadowDistance = mobile ? 55f : 110f;
+            QualitySettings.shadowCascades = 1;
+            QualitySettings.antiAliasing = mobile ? 0 : 4;
+            QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
+            QualitySettings.pixelLightCount = mobile ? 1 : 2;
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = 60;
+        }
+
+        private Material Mat(Color color, float metallic, float smoothness, Texture2D tex = null, float uScale = 1f, float vScale = 1f)
+        {
+            var m = new Material(_baseMat);
+            m.name = "Generated";
+            m.color = color;
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metallic);
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", smoothness);
+            if (tex != null)
+            {
+                m.mainTexture = tex;
+                m.mainTextureScale = new Vector2(uScale, vScale);
+            }
+            return m;
+        }
+
+        private void CreateMaterials()
+        {
+            RoadMat = AssetLibrary.TrackSurface(1f, 6f, 0.35f, 1.15f);
+            CurbMat = Mat(Color.white, 0f, 0.30f, TextureFactory.Curb());
+            GravelMat = AssetLibrary.PBR("Gravel", Color.white, 0f, 0.10f, 1f, 1f, 1.25f);
+            GrassMat = AssetLibrary.PBR("Grass", Color.white, 0f, 0.07f, 1f, 1f, 0.85f);
+            LineMat = Mat(new Color(0.95f, 0.95f, 0.9f), 0f, 0.2f);
+            BarrierRedMat = Mat(new Color(0.80f, 0.08f, 0.12f), 0.15f, 0.35f);
+            BarrierWhiteMat = Mat(new Color(0.92f, 0.92f, 0.88f), 0.1f, 0.35f);
+            DarkMat = Mat(new Color(0.055f, 0.06f, 0.075f), 0.55f, 0.45f);
+            MetalMat = Mat(new Color(0.62f, 0.64f, 0.68f), 0.85f, 0.65f);
+            CrowdMat = Mat(Color.white, 0f, 0.2f, TextureFactory.Crowd());
+            ConcreteMat = AssetLibrary.PBR("Concrete", new Color(0.68f, 0.69f, 0.71f), 0.05f, 0.24f, 2f, 2f, 0.7f);
+            TreeMat = Mat(new Color(0.12f, 0.36f, 0.16f), 0f, 0.1f);
+            TreeMat2 = Mat(new Color(0.18f, 0.46f, 0.20f), 0f, 0.1f);
+            TrunkMat = Mat(new Color(0.26f, 0.16f, 0.08f), 0f, 0.1f);
+            MountainMat = Mat(new Color(0.52f, 0.60f, 0.72f), 0f, 0.08f);
+            CloudMat = Mat(new Color(0.96f, 0.97f, 0.99f), 0f, 0.05f);
+            CloudMat.EnableKeyword("_EMISSION");
+            CloudMat.SetColor("_EmissionColor", new Color(0.62f, 0.68f, 0.78f));
+            BoardMat = Mat(Color.white, 0.1f, 0.3f);
+
+            FenceMat = Mat(Color.white, 0.1f, 0.4f, TextureFactory.Fence(), 1f, 1f);
+            FenceMat.SetFloat("_Mode", 1);
+            FenceMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.One);
+            FenceMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.Zero);
+            FenceMat.SetInt("_ZWrite", 1);
+            FenceMat.DisableKeyword("_ALPHABLEND_ON");
+            FenceMat.EnableKeyword("_ALPHATEST_ON");
+            FenceMat.SetFloat("_Cutoff", 0.35f);
+            FenceMat.renderQueue = 2450;
+            FenceMat.SetOverrideTag("RenderType", "TransparentCutout");
+            if (FenceMat.HasProperty("_Cull")) FenceMat.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
+
+            BarrierPhysics = new PhysicsMaterial("Barrier")
+            {
+                dynamicFriction = 0.05f,
+                staticFriction = 0.05f,
+                bounciness = 0.12f,
+                frictionCombine = PhysicsMaterialCombine.Minimum,
+                bounceCombine = PhysicsMaterialCombine.Minimum
+            };
+        }
+
+        private void CreateTrack()
+        {
+            TrackCatalog.Entry layout = TrackCatalog.Selected;
+            Vector3[] control = layout.Points;
+
+            // Real layouts are kilometres long: scale the sample count with the lap
+            // so the road mesh stays smooth without exploding the point count.
+            int samples = Mathf.Clamp(Mathf.RoundToInt(layout.Length * 0.35f), 900, 2000);
+            Track = new Track(control, samples);
+            Debug.Log("Track: " + layout.Name + " (" + layout.GrandPrix + "), " +
+                      Track.Length.ToString("0") + " m, " + samples + " samples");
+
+            var road = MeshFactory.Ribbon(Track, -FormulaRacer.Track.HalfWidth, FormulaRacer.Track.HalfWidth, 0f, 1f / 18f, false, 0f, 1f);
+            var roadGo = MeshFactory.MeshObject("Road", road, RoadMat, 0, false);
+            roadGo.transform.SetParent(Root, false);
+
+            var curbL = MeshFactory.Ribbon(Track, -FormulaRacer.Track.CurbOuter, -FormulaRacer.Track.HalfWidth, 0.025f, 1f / 4f, false, 0f, 1f);
+            var curbR = MeshFactory.Ribbon(Track, FormulaRacer.Track.HalfWidth, FormulaRacer.Track.CurbOuter, 0.025f, 1f / 4f, false, 0f, 1f);
+            MeshFactory.MeshObject("CurbL", curbL, CurbMat, 0, false).transform.SetParent(Root, false);
+            MeshFactory.MeshObject("CurbR", curbR, CurbMat, 0, false).transform.SetParent(Root, false);
+
+            var runoffL = MeshFactory.Ribbon(Track, -FormulaRacer.Track.RunoffOuter, -FormulaRacer.Track.CurbOuter, 0.008f, 1f / 8f, false, 0f, 1f);
+            var runoffR = MeshFactory.Ribbon(Track, FormulaRacer.Track.CurbOuter, FormulaRacer.Track.RunoffOuter, 0.008f, 1f / 8f, false, 0f, 1f);
+            MeshFactory.MeshObject("RunoffL", runoffL, GravelMat, 0, false).transform.SetParent(Root, false);
+            MeshFactory.MeshObject("RunoffR", runoffR, GravelMat, 0, false).transform.SetParent(Root, false);
+
+            var grassL = MeshFactory.Ribbon(Track, -FormulaRacer.Track.RunoffOuter, -120f, -0.005f, 1f / 22f, true, -0.4f, 6f);
+            var grassR = MeshFactory.Ribbon(Track, FormulaRacer.Track.RunoffOuter, 120f, -0.005f, 1f / 22f, true, -0.4f, 6f);
+            MeshFactory.MeshObject("GrassL", grassL, GrassMat, 0, false).transform.SetParent(Root, false);
+            MeshFactory.MeshObject("GrassR", grassR, GrassMat, 0, false).transform.SetParent(Root, false);
+
+            // Painted white edge lines just inside the kerbs.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float outer = side * (FormulaRacer.Track.HalfWidth - 0.18f);
+                float inner = side * (FormulaRacer.Track.HalfWidth - 0.34f);
+                var edge = MeshFactory.Ribbon(Track, inner, outer, 0.032f, 1f / 6f, false, 0f, 1f);
+                MeshFactory.MeshObject("EdgeLine" + side, edge, LineMat, 0, false).transform.SetParent(Root, false);
+            }
+
+            // Invisible collision surface spanning road + runoff.
+            var collisionMesh = MeshFactory.Ribbon(Track, -11f, 11f, -0.055f, 0.1f, false, 0f, 1f);
+            var colGo = new GameObject("TrackCollision");
+            colGo.layer = Car.GroundLayer;
+            colGo.AddComponent<MeshFilter>().sharedMesh = collisionMesh;
+            colGo.AddComponent<MeshCollider>().sharedMesh = collisionMesh;
+            colGo.transform.SetParent(Root, false);
+        }
+
+        private void CreateGround()
+        {
+            var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            ground.name = "Ground";
+            ground.layer = Car.GroundLayer;
+            ground.transform.SetParent(Root, false);
+            ground.transform.position = new Vector3(0f, -0.45f, 0f);
+            float groundExtent = Mathf.Max(2600f, Mathf.Max(Track.Bounds.size.x, Track.Bounds.size.z) + 700f);
+            ground.transform.localScale = new Vector3(groundExtent / 10f, 1f, groundExtent / 10f);
+            var mr = ground.GetComponent<MeshRenderer>();
+            Material groundGrass = AssetLibrary.PBR("Grass", Color.white, 0f, 0.05f, 180f, 180f, 0.6f);
+            if (groundGrass.mainTexture == null) groundGrass.mainTexture = TextureFactory.Grass();
+            mr.sharedMaterial = groundGrass;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            var mc = ground.GetComponent<MeshCollider>();
+            if (mc != null) mc.sharedMesh = ground.GetComponent<MeshFilter>().sharedMesh;
+        }
+
+        public void GetGridPose(int slot, out Vector3 position, out Quaternion rotation)
+        {
+            int row = slot / 2;
+            int col = slot % 2;
+            float d = -9f - row * 9f;
+            float lateral = col == 0 ? -3.2f : 3.2f;
+            position = Track.PointAt(d) + Track.RightAt(d) * lateral;
+            position.y += 0.62f;
+            rotation = Quaternion.LookRotation(Track.TangentAt(d), Vector3.up);
+        }
+
+        private void CreateStartArea()
+        {
+            Vector3 centre = Track.PointAt(0.9f);
+            Vector3 right = Track.RightAt(0.9f);
+            Vector3 fwd = Track.TangentAt(0.9f);
+            var line = MeshFactory.FlatQuad(centre, right, fwd, FormulaRacer.Track.HalfWidth, 1.6f, 0.04f);
+            MeshFactory.MeshObject("StartLine", line, Mat(Color.white, 0f, 0.3f, TextureFactory.Checker()), 0, false)
+                .transform.SetParent(Root, false);
+
+            for (int slot = 0; slot < 10; slot++)
+            {
+                Vector3 pos;
+                Quaternion rot;
+                GetGridPose(slot, out pos, out rot);
+                pos.y -= 0.58f;
+                Vector3 gridRight = rot * Vector3.right;
+                Vector3 gridForward = rot * Vector3.forward;
+                var quad = MeshFactory.FlatQuad(pos, gridRight, gridForward, 1.05f, 0.13f, 0.045f);
+                MeshFactory.MeshObject("Grid" + slot, quad, LineMat, 0, false).transform.SetParent(Root, false);
+            }
+        }
+
+        /// <summary>Circular display mat the hero car sits on in the main menu.</summary>
+        private void CreateMenuStage()
+        {
+            var root = new GameObject("MenuStage").transform;
+            MenuStage = root;
+            const float d = -20f;
+            Vector3 centre = Track.PointAt(d);
+            Quaternion rot = Quaternion.LookRotation(Track.TangentAt(d), Vector3.up);
+            root.SetPositionAndRotation(centre, rot);
+
+            Material rim = Mat(new Color(0.04f, 0.05f, 0.07f), 0.55f, 0.72f);
+            Material ring = Mat(new Color(0.02f, 0.02f, 0.025f), 0.10f, 0.40f);
+            ring.EnableKeyword("_EMISSION");
+            ring.SetColor("_EmissionColor", new Color(0.95f, 0.66f, 0.07f) * 1.9f);
+            ring.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            Material floor = Mat(new Color(0.012f, 0.016f, 0.024f), 0.42f, 0.78f);
+
+            StageDisc(root, centre + Vector3.up * 0.020f, rot, 5.20f, 0.020f, rim);
+            StageDisc(root, centre + Vector3.up * 0.032f, rot, 4.94f, 0.020f, ring);
+            StageDisc(root, centre + Vector3.up * 0.044f, rot, 4.62f, 0.020f, floor);
+
+            root.gameObject.SetActive(false);
+        }
+
+        private void StageDisc(Transform parent, Vector3 pos, Quaternion rot,
+                               float radius, float thickness, Material mat)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            go.name = "StageDisc";
+            Object.Destroy(go.GetComponent<Collider>());
+            go.transform.SetParent(parent, false);
+            go.transform.SetPositionAndRotation(pos, rot);
+            go.transform.localScale = new Vector3(radius * 2f, thickness * 0.5f, radius * 2f);
+            var mr = go.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = true;
+        }
+
+        private void CreateBarriers()
+        {
+            var root = new GameObject("Barriers").transform;
+            root.SetParent(Root, false);
+            root.gameObject.layer = Car.WallLayer;
+            int steps = Mathf.CeilToInt(Track.Length / 8f);
+            for (int i = 0; i < steps; i++)
+            {
+                float d = i * 8f;
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    Vector3 pos = Track.PointAt(d) + Track.RightAt(d) * (side * FormulaRacer.Track.BarrierOffset);
+                    pos.y += 0.56f;
+                    var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    cube.name = "Barrier";
+                    cube.layer = Car.WallLayer;
+                    cube.transform.SetParent(root, false);
+                    cube.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(Track.TangentAt(d), Vector3.up));
+                    cube.transform.localScale = new Vector3(0.30f, 1.12f, 8.35f);
+                    var mr = cube.GetComponent<MeshRenderer>();
+                    mr.sharedMaterial = i % 2 == 0 ? BarrierRedMat : BarrierWhiteMat;
+                    var bc = cube.GetComponent<BoxCollider>();
+                    if (bc != null) bc.material = BarrierPhysics;
+                    if (side < 0) cube.name = "BarrierL";
+                }
+            }
+            StaticBatchingUtility.Combine(root.gameObject);
+        }
+
+        /// <summary>Continuous chain-link catch fence above the barriers, both sides of the track.</summary>
+        private void CreateFence()
+        {
+            float step = 4f;
+            int segments = Mathf.CeilToInt(Track.Length / step);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var verts = new System.Collections.Generic.List<Vector3>();
+                var uvs = new System.Collections.Generic.List<Vector2>();
+                var tris = new System.Collections.Generic.List<int>();
+                for (int i = 0; i <= segments; i++)
+                {
+                    float d = i * step;
+                    Vector3 c = Track.PointAt(d);
+                    Vector3 r = Track.RightAt(d);
+                    Vector3 basePos = c + r * (side * (FormulaRacer.Track.BarrierOffset + 0.35f));
+                    float bottom = c.y + 1.12f;
+                    float top = bottom + 1.6f;
+                    verts.Add(new Vector3(basePos.x, bottom, basePos.z));
+                    verts.Add(new Vector3(basePos.x, top, basePos.z));
+                    float u = d / 3.2f;
+                    uvs.Add(new Vector2(u, 0f));
+                    uvs.Add(new Vector2(u, 1f));
+                    if (i < segments)
+                    {
+                        int a = i * 2, b = a + 1, c2 = a + 2, d2 = a + 3;
+                        tris.Add(a); tris.Add(c2); tris.Add(b);
+                        tris.Add(b); tris.Add(c2); tris.Add(d2);
+                    }
+                }
+                var mesh = new Mesh { name = "Fence" + (side < 0 ? "L" : "R") };
+                mesh.indexFormat = verts.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
+                mesh.SetVertices(verts);
+                mesh.SetUVs(0, uvs);
+                mesh.SetTriangles(tris, 0);
+                mesh.RecalculateNormals();
+                mesh.RecalculateBounds();
+                var go = MeshFactory.MeshObject("Fence", mesh, FenceMat, 11, false);
+                go.transform.SetParent(Root, false);
+            }
+        }
+
+        private void CreateGrandstand(float progress, float side, float distance)
+        {
+            Vector3 basePos = Track.PointAt(progress) + Track.RightAt(progress) * (side * distance);
+            basePos.y = Mathf.Max(0f, Track.PointAt(progress).y) - 0.2f;
+            var root = new GameObject("Grandstand").transform;
+            root.SetParent(PropsRoot, false);
+            root.position = basePos;
+            root.rotation = Quaternion.LookRotation(side > 0 ? -Track.RightAt(progress) : Track.RightAt(progress), Vector3.up);
+
+            Part(root, PrimitiveType.Cube, "Base", new Vector3(0f, 1.5f, 0f), Vector3.zero, new Vector3(44f, 3f, 14f), ConcreteMat);
+            Part(root, PrimitiveType.Cube, "Seating", new Vector3(0f, 6.2f, 0f), Vector3.zero, new Vector3(42f, 7f, 11f), CrowdMat);
+            Part(root, PrimitiveType.Cube, "Roof", new Vector3(0f, 10.3f, 0f), Vector3.zero, new Vector3(46f, 0.35f, 16f), DarkMat);
+            for (int i = -1; i <= 1; i += 2)
+            {
+                Part(root, PrimitiveType.Cube, "Post", new Vector3(i * 20f, 5.2f, 5.5f), Vector3.zero, new Vector3(0.35f, 10f, 0.35f), MetalMat);
+                Part(root, PrimitiveType.Cube, "Post", new Vector3(i * 20f, 5.2f, -5.5f), Vector3.zero, new Vector3(0.35f, 10f, 0.35f), MetalMat);
+            }
+        }
+
+        private void CreateGantry()
+        {
+            Vector3 pos = Track.PointAt(0f);
+            Vector3 tangent = Track.TangentAt(0f);
+            var root = new GameObject("StartGantry").transform;
+            root.SetParent(PropsRoot, false);
+            root.position = pos;
+            root.rotation = Quaternion.LookRotation(tangent, Vector3.up);
+
+            Part(root, PrimitiveType.Cube, "PostL", new Vector3(-9f, 4f, 0f), Vector3.zero, new Vector3(0.5f, 8f, 0.5f), DarkMat);
+            Part(root, PrimitiveType.Cube, "PostR", new Vector3(9f, 4f, 0f), Vector3.zero, new Vector3(0.5f, 8f, 0.5f), DarkMat);
+            Part(root, PrimitiveType.Cube, "Beam", new Vector3(0f, 8.2f, 0f), Vector3.zero, new Vector3(19f, 1.9f, 0.5f), DarkMat);
+            Part(root, PrimitiveType.Cube, "Stripe", new Vector3(0f, 8.2f, -0.27f), Vector3.zero, new Vector3(18f, 0.25f, 0.04f), LineMat);
+
+            CreateText(root, "FORMULA RACER", new Vector3(0f, 8.5f, -0.31f), Quaternion.identity, 0.13f, Color.white, TextAnchor.MiddleCenter);
+            CreateText(root, "START  /  FINISH", new Vector3(0f, 7.75f, -0.31f), Quaternion.identity, 0.055f, new Color(1f, 0.82f, 0.15f), TextAnchor.MiddleCenter);
+        }
+
+        private void CreateTrees()
+        {
+            var rng = new System.Random(8181);
+            Bounds b = Track.Bounds;
+            int treeTarget = Mathf.Clamp(Mathf.RoundToInt(Track.Length / 30f), 70, 260);
+            int made = 0, attempts = 0;
+            while (made < treeTarget && attempts < treeTarget * 9)
+            {
+                attempts++;
+                float x = b.min.x - 140f + (float)rng.NextDouble() * (b.size.x + 280f);
+                float z = b.min.z - 140f + (float)rng.NextDouble() * (b.size.z + 280f);
+                Vector3 pos = new Vector3(x, 0f, z);
+                float progress = Track.ProgressAt(pos);
+                float lateral = Mathf.Abs(Track.LateralOffset(pos));
+                if (lateral < 19f || lateral > 230f) continue;
+
+                float t = Mathf.Clamp01((lateral - 10.2f) / 120f);
+                float groundY = Mathf.Lerp(Track.PointAt(progress).y, -0.35f, t);
+                pos.y = groundY - 0.05f;
+                float scale = 0.85f + (float)rng.NextDouble() * 0.7f;
+
+                var tree = new GameObject("Tree").transform;
+                tree.SetParent(PropsRoot, false);
+                tree.position = pos;
+                tree.localScale = Vector3.one * scale;
+                tree.rotation = Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f);
+                Part(tree, PrimitiveType.Cylinder, "Trunk", new Vector3(0f, 1.2f, 0f), Vector3.zero,
+                    new Vector3(0.28f, 1.2f, 0.28f), TrunkMat);
+                Part(tree, PrimitiveType.Sphere, "Crown1", new Vector3(0f, 3.0f, 0f), Vector3.zero,
+                    new Vector3(2.4f, 1.9f, 2.4f), TreeMat);
+                Part(tree, PrimitiveType.Sphere, "Crown2", new Vector3(0f, 4.1f, 0f), Vector3.zero,
+                    new Vector3(1.65f, 1.35f, 1.65f), TreeMat2);
+                made++;
+            }
+        }
+
+        private void CreateMountains()
+        {
+            var rng = new System.Random(3003);
+            float ringRadius = Track.Bounds.extents.magnitude + 850f;
+            for (int i = 0; i < 16; i++)
+            {
+                float a = (float)i / 16f * Mathf.PI * 2f + 0.2f;
+                float radius = ringRadius + (float)rng.NextDouble() * 620f;
+                float height = 210f + (float)rng.NextDouble() * 190f;
+                float width = 290f + (float)rng.NextDouble() * 200f;
+                var mesh = MeshFactory.Cone(width, height, 7);
+                var go = MeshFactory.MeshObject("Mountain", mesh, MountainMat, 11, false);
+                go.transform.SetParent(PropsRoot, false);
+                go.transform.position = new Vector3(Mathf.Cos(a) * radius, -25f, Mathf.Sin(a) * radius);
+                go.transform.rotation = Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f);
+            }
+        }
+
+        private void CreateBoards()
+        {
+            string[] labels = { "APEX", "TURBO", "GRID", "PIT", "DRS", "SPEED", "FUEL", "RACING" };
+            int boardCount = Mathf.Clamp(Mathf.RoundToInt(Track.Length / 180f), labels.Length, 24);
+            for (int i = 0; i < boardCount; i++)
+            {
+                float d = 30f + i * Track.Length / boardCount;
+                int side = i % 2 == 0 ? 1 : -1;
+                Vector3 right = Track.RightAt(d);
+                Vector3 pos = Track.PointAt(d) + right * (side * (FormulaRacer.Track.BarrierOffset + 2.2f));
+                pos.y += 1.5f;
+                var root = new GameObject("Board").transform;
+                root.SetParent(PropsRoot, false);
+                root.position = pos;
+                root.rotation = Quaternion.LookRotation(right * side, Vector3.up);
+
+                var mat = Mat(BoardColors[i % BoardColors.Length], 0.15f, 0.35f);
+                Part(root, PrimitiveType.Cube, "Panel", Vector3.zero, Vector3.zero, new Vector3(5.4f, 1.7f, 0.18f), mat);
+                Part(root, PrimitiveType.Cube, "Frame", new Vector3(0f, 0f, 0.06f), Vector3.zero, new Vector3(5.6f, 1.9f, 0.12f), DarkMat);
+                CreateText(root, labels[i % labels.Length], new Vector3(0f, 0f, -0.12f), Quaternion.identity, 0.075f, Color.white, TextAnchor.MiddleCenter);
+            }
+        }
+
+        private void CreateLighting()
+        {
+            var sunGo = new GameObject("Sun");
+            sunGo.transform.SetParent(Root, false);
+            sunGo.transform.rotation = Quaternion.Euler(48f, -32f, 0f);
+            var sun = sunGo.AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.color = new Color(1f, 0.96f, 0.88f);
+            sun.intensity = 1.4f;
+            sun.shadows = LightShadows.Soft;
+            sun.shadowStrength = 0.62f;
+            sun.shadowBias = 0.05f;
+            sun.shadowNormalBias = 0.4f;
+            RenderSettings.sun = sun;
+
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.63f, 0.74f, 0.88f);
+            RenderSettings.ambientEquatorColor = new Color(0.50f, 0.55f, 0.60f);
+            RenderSettings.ambientGroundColor = new Color(0.24f, 0.27f, 0.23f);
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogColor = new Color(0.70f, 0.80f, 0.90f);
+            RenderSettings.fogDensity = Mathf.Clamp(600f / Mathf.Max(600f, Track.Length) * 0.00095f, 0.0003f, 0.00095f);
+
+            Texture hdri = AssetLibrary.Sky;
+            Shader equirect = Shader.Find("FormulaRacer/EquirectSky");
+            if (hdri != null && equirect != null)
+            {
+                var sky = new Material(equirect);
+                sky.name = "Imported HDRI Sky";
+                sky.SetTexture("_MainTex", hdri);
+                sky.SetFloat("_Exposure", 1.0f);
+                sky.SetFloat("_Rotation", 0f);
+                RenderSettings.skybox = sky;
+            }
+            else
+            {
+                var skyBase = Resources.Load<Material>("ProceduralSky");
+                if (skyBase != null)
+                {
+                    RenderSettings.skybox = new Material(skyBase);
+                }
+                else
+                {
+                    Shader sh = Shader.Find("Skybox/Procedural");
+                    if (sh != null)
+                    {
+                        var sky = new Material(sh);
+                        sky.SetFloat("_SunDisk", 2f);
+                        sky.SetFloat("_SunSize", 0.04f);
+                        sky.SetFloat("_AtmosphereThickness", 1.0f);
+                        sky.SetColor("_SkyTint", new Color(0.48f, 0.64f, 0.86f));
+                        sky.SetColor("_GroundColor", new Color(0.40f, 0.42f, 0.38f));
+                        sky.SetFloat("_Exposure", 1.3f);
+                        RenderSettings.skybox = sky;
+                    }
+                }
+            }
+            DynamicGI.UpdateEnvironment();
+        }
+
+        /// <summary>Realtime probes refreshed once give the car paint real sky/track reflections.</summary>
+        private void CreateReflectionProbes()
+        {
+            Bounds b = Track.Bounds;
+            Vector3[] centres =
+            {
+                new Vector3(b.center.x - b.size.x * 0.26f, 14f, b.center.z - b.size.z * 0.26f),
+                new Vector3(b.center.x + b.size.x * 0.26f, 14f, b.center.z + b.size.z * 0.26f),
+                new Vector3(b.center.x, 14f, b.center.z)
+            };
+            foreach (Vector3 centre in centres)
+            {
+                var go = new GameObject("ReflectionProbe");
+                go.transform.SetParent(Root, false);
+                go.transform.position = centre;
+                var probe = go.AddComponent<ReflectionProbe>();
+                probe.mode = ReflectionProbeMode.Realtime;
+                probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
+                probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.IndividualFaces;
+                probe.size = new Vector3(b.size.x + 150f, 90f, b.size.z + 150f);
+                probe.resolution = 64;
+                probe.intensity = 0.8f;
+                probe.boxProjection = true;
+                probe.blendDistance = 25f;
+                probe.cullingMask = ~(1 << Car.CarLayer);
+                probe.RenderProbe();
+            }
+        }
+
+        private void CreateCrowdAudio()
+        {
+            var go = new GameObject("CrowdAudio");
+            go.transform.SetParent(Root, false);
+            var src = go.AddComponent<AudioSource>();
+            src.clip = AudioBank.Crowd;
+            src.loop = true;
+            src.spatialBlend = 0f;
+            src.volume = 0.10f;
+            src.Play();
+        }
+
+        private GameObject Part(Transform parent, PrimitiveType type, string name, Vector3 localPos,
+                                Vector3 localEuler, Vector3 localScale, Material mat)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            go.name = name;
+            go.layer = 11;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localEulerAngles = localEuler;
+            go.transform.localScale = localScale;
+            var col = go.GetComponent<Collider>();
+            if (col != null)
+            {
+                col.enabled = false;
+                Object.Destroy(col);
+            }
+            var mr = go.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            return go;
+        }
+
+        private void CreateText(Transform parent, string text, Vector3 localPos, Quaternion localRot,
+                                float characterSize, Color color, TextAnchor anchor)
+        {
+            var go = new GameObject("Text");
+            go.layer = 11;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = localRot;
+            var tm = go.AddComponent<TextMesh>();
+            tm.text = text;
+            tm.font = Font;
+            tm.fontSize = 64;
+            tm.characterSize = characterSize;
+            tm.anchor = anchor;
+            tm.alignment = TextAlignment.Center;
+            tm.color = color;
+            var mr = go.GetComponent<MeshRenderer>();
+            if (Font != null) mr.sharedMaterial = Font.material;
+        }
+    }
+}

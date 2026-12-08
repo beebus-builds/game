@@ -1,0 +1,10 @@
+newmtl Tire
+Kd 0.8 0.8 0.8
+Ks 0.3 0.3 0.3
+Ns 60
+
+newmtl Rim
+Kd 0.8 0.8 0.8
+Ks 0.3 0.3 0.3
+Ns 60
+

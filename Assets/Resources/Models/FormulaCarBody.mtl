@@ -1,0 +1,30 @@
+newmtl Carbon
+Kd 0.8 0.8 0.8
+Ks 0.3 0.3 0.3
+Ns 60
+
+newmtl BodyPaint
+Kd 0.8 0.8 0.8
+Ks 0.3 0.3 0.3
+Ns 60
+
+newmtl Sidepod
+Kd 0.8 0.8 0.8
+Ks 0.3 0.3 0.3
+Ns 60
+
+newmtl Nose
+Kd 0.8 0.8 0.8
+Ks 0.3 0.3 0.3
+Ns 60
+
+newmtl EngineCover
+Kd 0.8 0.8 0.8
+Ks 0.3 0.3 0.3
+Ns 60
+
+newmtl Accent
+Kd 0.8 0.8 0.8
+Ks 0.3 0.3 0.3
+Ns 60
+
