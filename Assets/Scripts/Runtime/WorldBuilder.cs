@@ -626,6 +626,112 @@ namespace FormulaRacer
                      new Vector3(-57f, 6.5f, -11.35f), Vector3.zero,
                      new Vector3(21f, 5.2f, 0.12f), glass);
             }
+
+            CreateVenueLandmarks(complex, circuitName, facade, glass, trim);
+        }
+
+        /// <summary>Distinct low-cost landmark silhouettes for each venue.</summary>
+        private void CreateVenueLandmarks(Transform parent, string circuitName,
+                                         Material facade, Material glass, Material trim)
+        {
+            Material dark = Mat(new Color(0.075f, 0.09f, 0.12f), 0.22f, 0.58f);
+            Material light = Mat(new Color(0.72f, 0.75f, 0.77f), 0.12f, 0.42f);
+            Material water = Mat(new Color(0.035f, 0.24f, 0.34f), 0.42f, 0.76f);
+
+            switch (circuitName)
+            {
+                case "Monza":
+                    Part(parent, PrimitiveType.Cube, "MonzaArchLeft", new Vector3(-72f, 5f, -35f), Vector3.zero, new Vector3(2f, 10f, 2f), light);
+                    Part(parent, PrimitiveType.Cube, "MonzaArchRight", new Vector3(-48f, 5f, -35f), Vector3.zero, new Vector3(2f, 10f, 2f), light);
+                    Part(parent, PrimitiveType.Cube, "MonzaArchTop", new Vector3(-60f, 10f, -35f), Vector3.zero, new Vector3(26f, 2f, 2f), trim);
+                    break;
+                case "Monaco":
+                    Part(parent, PrimitiveType.Cube, "MonacoHarbourWater", new Vector3(-65f, 0.15f, -42f), Vector3.zero, new Vector3(58f, 0.2f, 26f), water);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float x = -86f + i * 14f;
+                        Part(parent, PrimitiveType.Cube, "MonacoYachtHull", new Vector3(x, 1.1f, -42f), Vector3.zero, new Vector3(10f, 1.3f, 3.2f), light);
+                        Part(parent, PrimitiveType.Cube, "MonacoYachtDeck", new Vector3(x, 2.2f, -42f), Vector3.zero, new Vector3(5f, 1f, 2.8f), glass);
+                    }
+                    break;
+                case "Shanghai":
+                    Part(parent, PrimitiveType.Cylinder, "ShanghaiPagodaBase", new Vector3(-72f, 4f, -38f), Vector3.zero, new Vector3(13f, 4f, 13f), trim);
+                    Part(parent, PrimitiveType.Cylinder, "ShanghaiPagodaUpper", new Vector3(-72f, 8f, -38f), Vector3.zero, new Vector3(9f, 4f, 9f), facade);
+                    Part(parent, PrimitiveType.Cylinder, "ShanghaiPagodaRoof", new Vector3(-72f, 10.5f, -38f), Vector3.zero, new Vector3(16f, 1.2f, 16f), dark);
+                    break;
+                case "Suzuka":
+                    Part(parent, PrimitiveType.Cylinder, "SuzukaFerrisWheel", new Vector3(-72f, 15f, -38f), new Vector3(90f, 0f, 0f), new Vector3(1f, 11f, 11f), trim);
+                    Part(parent, PrimitiveType.Cylinder, "SuzukaWheelHub", new Vector3(-72f, 15f, -38f), new Vector3(90f, 0f, 0f), new Vector3(2f, 1.2f, 1.2f), light);
+                    for (int i = 0; i < 8; i++)
+                        Part(parent, PrimitiveType.Cube, "SuzukaWheelSpoke", new Vector3(-72f, 15f, -38f), new Vector3(0f, 0f, i * 45f), new Vector3(0.2f, 10.5f, 0.2f), light);
+                    break;
+                case "Silverstone":
+                    Part(parent, PrimitiveType.Cube, "SilverstoneWing", new Vector3(-60f, 4.5f, -39f), Vector3.zero, new Vector3(68f, 9f, 16f), dark);
+                    Part(parent, PrimitiveType.Cube, "SilverstoneWingGlass", new Vector3(-60f, 4.7f, -30.8f), Vector3.zero, new Vector3(62f, 5.8f, 0.15f), glass);
+                    Part(parent, PrimitiveType.Cube, "SilverstoneWingRoof", new Vector3(-60f, 9.2f, -39f), Vector3.zero, new Vector3(71f, 0.9f, 18f), trim);
+                    break;
+                case "Singapore":
+                    for (int i = 0; i < 3; i++)
+                        Part(parent, PrimitiveType.Cube, "SingaporeMarinaTower", new Vector3(-78f + i * 18f, 18f, -42f), Vector3.zero, new Vector3(15f, 36f, 13f), glass);
+                    Part(parent, PrimitiveType.Cube, "SingaporeSkyPark", new Vector3(-60f, 37f, -42f), Vector3.zero, new Vector3(62f, 2.2f, 17f), trim);
+                    break;
+                case "Baku":
+                    Part(parent, PrimitiveType.Cube, "BakuFlameTowerLeft", new Vector3(-72f, 19f, -42f), new Vector3(0f, 0f, -8f), new Vector3(8f, 38f, 9f), glass);
+                    Part(parent, PrimitiveType.Cube, "BakuFlameTowerRight", new Vector3(80f, 16f, -42f), new Vector3(0f, 0f, 8f), new Vector3(8f, 32f, 9f), glass);
+                    break;
+                case "Las Vegas":
+                    Part(parent, PrimitiveType.Sphere, "VegasSphere", new Vector3(-70f, 13f, -42f), Vector3.zero, new Vector3(27f, 27f, 27f), glass);
+                    Part(parent, PrimitiveType.Cube, "VegasHotelTower", new Vector3(75f, 22f, -43f), Vector3.zero, new Vector3(20f, 44f, 13f), facade);
+                    break;
+                case "Miami":
+                    Part(parent, PrimitiveType.Cube, "MiamiStadiumFacade", new Vector3(-76f, 9f, -38f), Vector3.zero, new Vector3(34f, 18f, 18f), dark);
+                    Part(parent, PrimitiveType.Cube, "MiamiStadiumRoof", new Vector3(-76f, 18.5f, -38f), Vector3.zero, new Vector3(38f, 1.4f, 21f), trim);
+                    break;
+                case "Albert Park":
+                case "Montreal":
+                    Part(parent, PrimitiveType.Cube, "ParkPavilion", new Vector3(-76f, 4f, -34f), Vector3.zero, new Vector3(28f, 8f, 13f), light);
+                    Part(parent, PrimitiveType.Cube, "ParkPavilionGlass", new Vector3(-76f, 4f, -27.3f), Vector3.zero, new Vector3(23f, 4.5f, 0.12f), glass);
+                    break;
+                case "Barcelona":
+                case "Madring":
+                    Part(parent, PrimitiveType.Cube, "SpanishGrandstand", new Vector3(-74f, 7f, -36f), Vector3.zero, new Vector3(34f, 14f, 18f), light);
+                    Part(parent, PrimitiveType.Cube, "SpanishGrandstandRoof", new Vector3(-74f, 14.5f, -36f), Vector3.zero, new Vector3(38f, 1.2f, 20f), trim);
+                    break;
+                case "Spielberg":
+                case "Spa":
+                case "Zandvoort":
+                case "Hungaroring":
+                    Part(parent, PrimitiveType.Cube, "AlpinePaddockChalet", new Vector3(-72f, 5f, -36f), Vector3.zero, new Vector3(27f, 10f, 15f), light);
+                    Part(parent, PrimitiveType.Cube, "AlpineChaletRoof", new Vector3(-72f, 10.5f, -36f), new Vector3(0f, 0f, 4f), new Vector3(30f, 1.3f, 18f), trim);
+                    break;
+                case "Mexico City":
+                    Part(parent, PrimitiveType.Cube, "MexicoStadiumBowl", new Vector3(-72f, 7f, -39f), Vector3.zero, new Vector3(38f, 14f, 30f), dark);
+                    Part(parent, PrimitiveType.Cylinder, "MexicoStadiumCanopy", new Vector3(-72f, 15f, -39f), Vector3.zero, new Vector3(22f, 1.2f, 22f), trim);
+                    break;
+                case "Interlagos":
+                    Part(parent, PrimitiveType.Cube, "SaoPauloSkylineA", new Vector3(-72f, 17f, -42f), Vector3.zero, new Vector3(18f, 34f, 14f), glass);
+                    Part(parent, PrimitiveType.Cube, "SaoPauloSkylineB", new Vector3(-49f, 12f, -42f), Vector3.zero, new Vector3(16f, 24f, 13f), facade);
+                    break;
+                case "Lusail":
+                case "Yas Marina":
+                    Part(parent, PrimitiveType.Cylinder, "DesertHotelTower", new Vector3(-72f, 17f, -42f), Vector3.zero, new Vector3(13f, 17f, 13f), glass);
+                    Part(parent, PrimitiveType.Cube, "DesertHotelPodium", new Vector3(-72f, 6f, -42f), Vector3.zero, new Vector3(38f, 12f, 25f), facade);
+                    Part(parent, PrimitiveType.Cube, "DesertHotelCanopy", new Vector3(-72f, 12.5f, -42f), Vector3.zero, new Vector3(42f, 1.2f, 28f), trim);
+                    break;
+                case "Sepang":
+                    Part(parent, PrimitiveType.Cube, "SepangTwinTowerA", new Vector3(-73f, 18f, -43f), Vector3.zero, new Vector3(13f, 36f, 13f), light);
+                    Part(parent, PrimitiveType.Cube, "SepangTwinTowerB", new Vector3(-50f, 18f, -43f), Vector3.zero, new Vector3(13f, 36f, 13f), light);
+                    Part(parent, PrimitiveType.Cube, "SepangSkybridge", new Vector3(-61.5f, 23f, -43f), Vector3.zero, new Vector3(24f, 2f, 5f), trim);
+                    break;
+                case "COTA":
+                    Part(parent, PrimitiveType.Cylinder, "CotaObservationTower", new Vector3(-72f, 18f, -40f), Vector3.zero, new Vector3(5f, 18f, 5f), trim);
+                    Part(parent, PrimitiveType.Cube, "CotaTowerDeck", new Vector3(-72f, 36f, -40f), Vector3.zero, new Vector3(15f, 1.6f, 15f), dark);
+                    break;
+                default:
+                    Part(parent, PrimitiveType.Cube, "CircuitVenuePavilion", new Vector3(-72f, 5f, -38f), Vector3.zero, new Vector3(30f, 10f, 16f), light);
+                    Part(parent, PrimitiveType.Cube, "CircuitVenueGlass", new Vector3(-72f, 5f, -29.8f), Vector3.zero, new Vector3(26f, 6f, 0.15f), glass);
+                    break;
+            }
         }
 
         private void CreateGantry()
