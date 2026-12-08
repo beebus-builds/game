@@ -215,7 +215,7 @@ public final class BluetoothDuelBridge {
                         new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
                     String line;
                     while (running && open && (line = input.readLine()) != null) {
-                        if (line.length() <= 8192) INBOX.offer(line);
+                        if (line.length() <= 8192) {\n                            INBOX.offer(line);\n                            if (hosting) {\n                                for (Peer other : PEERS) if (other != this) other.write(line);\n                            }\n                        }
                     }
                 } catch (Exception e) {
                     Log.d(TAG, "Peer disconnected", e);
