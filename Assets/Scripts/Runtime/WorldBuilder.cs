@@ -48,6 +48,7 @@ namespace FormulaRacer
             CreateMaterials();
             CreateTrack();
             CreateGround();
+            CreateCircuitEnvironment();
             CreateStartArea();
             CreateMenuStage();
             CreateBarriers();
@@ -70,6 +71,7 @@ namespace FormulaRacer
             CreateTrees();
             CreateMountains();
             CreateBoards();
+            CreateCircuitSponsorStructures();
             CreateLighting();
             CreateTracksideLighting();
             CreateReflectionProbes();
@@ -236,6 +238,99 @@ namespace FormulaRacer
             mr.shadowCastingMode = ShadowCastingMode.Off;
             var mc = ground.GetComponent<MeshCollider>();
             if (mc != null) mc.sharedMesh = ground.GetComponent<MeshFilter>().sharedMesh;
+        }
+
+        /// <summary>Corner-specific runoff and safety dressing, adapted to the selected venue.</summary>
+        private void CreateCircuitEnvironment()
+        {
+            TrackCatalog.Entry circuit = TrackCatalog.Selected;
+            bool street = circuit.Name == "Monaco" || circuit.Name == "Singapore" ||
+                circuit.Name == "Las Vegas" || circuit.Name == "Baku" || circuit.Name == "Jeddah" ||
+                circuit.Name == "Miami" || circuit.Name == "Abu Dhabi";
+            Material apronMat = Mat(street ? new Color(0.28f, 0.30f, 0.33f) :
+                new Color(0.62f, 0.64f, 0.66f), 0.02f, 0.28f);
+            Material paintedMat = Mat(street ? new Color(0.88f, 0.82f, 0.67f) :
+                new Color(0.80f, 0.82f, 0.84f), 0f, 0.22f);
+            Material tireMat = Mat(new Color(0.025f, 0.03f, 0.035f), 0.05f, 0.12f);
+            var root = new GameObject(circuit.Name.Replace(" ", "") + "_CornerEnvironment").transform;
+            root.SetParent(PropsRoot, false);
+
+            // Six broad, low-profile paved escape aprons make the circuit feel less like a
+            // uniform ribbon. Their positions follow the actual centreline and alternate sides.
+            int apronCount = 6;
+            for (int i = 0; i < apronCount; i++)
+            {
+                float d = Track.Length * (i + 0.12f) / apronCount;
+                int side = (i % 2 == 0) ? 1 : -1;
+                Vector3 centre = Track.PointAt(d);
+                Vector3 right = Track.RightAt(d);
+                Vector3 tangent = Track.TangentAt(d);
+                Vector3 apronCentre = centre + right * (side * 19.5f);
+                apronCentre.y = centre.y + 0.018f;
+                Mesh apronMesh = MeshFactory.FlatQuad(apronCentre, right, tangent, 10.5f, 17f, 0.012f);
+                var apron = MeshFactory.MeshObject("CornerRunoffApron_" + (i + 1), apronMesh, apronMat, 11, false);
+                apron.transform.SetParent(root, false);
+
+                // A painted inner boundary visually separates the paved escape area from grass.
+                Vector3 stripeCentre = centre + right * (side * 12.4f);
+                stripeCentre.y = centre.y + 0.035f;
+                Mesh stripeMesh = MeshFactory.FlatQuad(stripeCentre, right, tangent, 0.16f, 16.5f, 0.014f);
+                var stripe = MeshFactory.MeshObject("RunoffBoundary_" + (i + 1), stripeMesh, paintedMat, 11, false);
+                stripe.transform.SetParent(root, false);
+
+                if (!street && i % 2 == 0)
+                {
+                    // Short tyre stacks behind the paved trap, outside the collision barrier.
+                    Vector3 stackCentre = centre + right * (side * 25.5f);
+                    stackCentre.y = centre.y + 0.48f;
+                    Quaternion rotation = Quaternion.LookRotation(tangent, Vector3.up);
+                    for (int tyre = 0; tyre < 5; tyre++)
+                    {
+                        var stack = Part(root, PrimitiveType.Cylinder, "CornerTyreStack",
+                            stackCentre + tangent * ((tyre - 2) * 0.72f), rotation.eulerAngles,
+                            new Vector3(0.72f, 0.46f, 0.72f), tireMat);
+                        stack.transform.position = stackCentre + tangent * ((tyre - 2) * 0.72f);
+                        stack.transform.rotation = rotation;
+                    }
+                }
+            }
+        }
+
+        /// <summary>Venue-branded freestanding structures placed outside the safety fence.</summary>
+        private void CreateCircuitSponsorStructures()
+        {
+            TrackCatalog.Entry circuit = TrackCatalog.Selected;
+            string venue = circuit.Name.ToUpperInvariant();
+            Material frameMat = Mat(new Color(0.035f, 0.045f, 0.06f), 0.45f, 0.5f);
+            Material faceMat = Mat(new Color(0.82f, 0.12f, 0.10f), 0.08f, 0.32f);
+            Material lightMat = Mat(new Color(0.92f, 0.92f, 0.88f), 0.05f, 0.25f);
+            var root = new GameObject(circuit.Name.Replace(" ", "") + "_TracksideBranding").transform;
+            root.SetParent(PropsRoot, false);
+            for (int i = 0; i < 4; i++)
+            {
+                float d = Track.Length * (i + 0.18f) / 4f;
+                int side = i % 2 == 0 ? -1 : 1;
+                Vector3 p = Track.PointAt(d);
+                Vector3 right = Track.RightAt(d);
+                Vector3 outward = right * side;
+                Vector3 position = p + outward * (FormulaRacer.Track.BarrierOffset + 5.2f);
+                position.y = Mathf.Max(0f, p.y);
+                var structure = new GameObject("VenueSponsor_" + (i + 1)).transform;
+                structure.SetParent(root, false);
+                structure.SetPositionAndRotation(position, Quaternion.LookRotation(-outward, Vector3.up));
+                Part(structure, PrimitiveType.Cube, "SponsorFrame",
+                    new Vector3(0f, 2.3f, 0f), Vector3.zero, new Vector3(8.8f, 4.6f, 0.32f), frameMat);
+                Part(structure, PrimitiveType.Cube, "SponsorFace",
+                    new Vector3(0f, 2.3f, -0.19f), Vector3.zero, new Vector3(8.25f, 3.9f, 0.08f),
+                    i % 2 == 0 ? faceMat : lightMat);
+                CreateText(structure, venue, new Vector3(0f, 2.3f, -0.25f),
+                    Quaternion.identity, 0.048f, i % 2 == 0 ? Color.white : Color.black,
+                    TextAnchor.MiddleCenter);
+                Part(structure, PrimitiveType.Cube, "SupportLeft",
+                    new Vector3(-3.8f, -0.65f, 0f), Vector3.zero, new Vector3(0.22f, 1.3f, 0.22f), MetalMat);
+                Part(structure, PrimitiveType.Cube, "SupportRight",
+                    new Vector3(3.8f, -0.65f, 0f), Vector3.zero, new Vector3(0.22f, 1.3f, 0.22f), MetalMat);
+            }
         }
 
         public void GetGridPose(int slot, out Vector3 position, out Quaternion rotation)
@@ -515,11 +610,17 @@ namespace FormulaRacer
                      new Vector3(width - 1f, 0.28f, 0.62f), CrowdMat);
             }
 
-            // Deep canopy, fascia and structural columns.
-            Part(root, PrimitiveType.Cube, "Roof", new Vector3(0f, 9.3f, -0.5f),
-                 new Vector3(-4f, 0f, 0f), new Vector3(61f, 0.55f, 18f), DarkMat);
-            Part(root, PrimitiveType.Cube, "RoofFascia", new Vector3(0f, 9.0f, 7.7f),
-                 Vector3.zero, new Vector3(61f, 0.8f, 0.45f), BarrierRedMat);
+            // Roof profile varies between permanent circuits and compact street venues.
+            bool streetVenue = TrackCatalog.Selected.Name == "Monaco" ||
+                TrackCatalog.Selected.Name == "Singapore" || TrackCatalog.Selected.Name == "Las Vegas" ||
+                TrackCatalog.Selected.Name == "Baku" || TrackCatalog.Selected.Name == "Jeddah" ||
+                TrackCatalog.Selected.Name == "Miami" || TrackCatalog.Selected.Name == "Abu Dhabi";
+            float roofHeight = streetVenue ? 10.2f : 9.3f;
+            Part(root, PrimitiveType.Cube, "Roof", new Vector3(0f, roofHeight, -0.5f),
+                 new Vector3(streetVenue ? -1.5f : -4f, 0f, 0f),
+                 new Vector3(streetVenue ? 57f : 61f, 0.55f, streetVenue ? 14f : 18f), DarkMat);
+            Part(root, PrimitiveType.Cube, "RoofFascia", new Vector3(0f, roofHeight - 0.3f, 7.7f),
+                 Vector3.zero, new Vector3(61f, 0.8f, 0.45f), streetVenue ? MetalMat : BarrierRedMat);
             for (int x = -1; x <= 1; x += 2)
             {
                 for (int z = -1; z <= 1; z += 2)
