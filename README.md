@@ -74,10 +74,14 @@ offers four modes:
 | Quick Race | Straight into a three-lap, ten-car race on the current circuit. |
 | Single Race | Pick any of the 23 circuits from a track list, then race three laps. |
 | Championship | Three two-lap rounds on Monza, Spa and Suzuka with F1-style points (25-18-15-12-10-8-6-4-2-1) and a standings screen between rounds. |
-| Online Duels | A ten-player duel lobby. Start a match and race two laps. |
+| Online Duels | Create or join a ten-player Relay room using a shareable join code. Networked car simulation is being integrated separately. |
 
-The duel lobby is a local simulation: the project has no netcode, so the nine rivals are
-AI drivers shown with lobby ping and ready states.
+Online Duels now uses Unity Gaming Services Authentication + Relay and Netcode for GameObjects
+for real room connectivity. A host can create a room for up to ten total players and share its
+join code; other players can join from the lobby. The current milestone establishes room
+connectivity and a real connected-player count. Authoritative car input, vehicle replication,
+race start synchronization and online results are not yet complete, so online rooms do not
+start a competitive race yet.
 
 Championship rounds rebuild the circuit and the grid in place, so the season runs
 without reloading the scene.
