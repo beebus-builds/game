@@ -502,7 +502,8 @@ namespace FormulaRacer
             var complex = new GameObject(circuitName.Replace(" ", "") + "_PitAndPaddock").transform;
             complex.SetParent(PropsRoot, false);
             complex.position = start + right * 39f;
-            complex.rotation = Quaternion.LookRotation(tangent, Vector3.up);
+            // Local X follows the racing line; the garage doors face back toward the circuit.
+            complex.rotation = Quaternion.LookRotation(-right, Vector3.up);
 
             float upperHeight = streetCircuit ? 13.5f : 9.5f;
             Part(complex, PrimitiveType.Cube, "PitBuildingBase", new Vector3(0f, 4.2f, 0f),
