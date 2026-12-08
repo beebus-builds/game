@@ -103,6 +103,8 @@ namespace FormulaRacer
                 Part(body, PrimitiveType.Cube, "BrakeLight", new Vector3(0f, 0.70f, -2.31f),
                      Vector3.zero, new Vector3(0.18f, 0.05f, 0.03f), brakeMat);
             }
+            if (bodyPrefab != null)
+                BuildImportedAeroDetails(body, accentMat, carbonMat, noseMat);
 
             // Wheels: four steer/spin pivots drive either the imported wheel meshes
             // (one per corner, baked from the concept-car model) or the primitives.
@@ -279,6 +281,53 @@ namespace FormulaRacer
             }
         }
 
+        private static void BuildImportedAeroDetails(Transform body, Material accent, Material carbon, Material paint)
+        {
+            // Add visible layered aero surfaces to the imported model without touching its physics.
+            Part(body, PrimitiveType.Cube, "FrontWingMainPlane", new Vector3(0f, 0.27f, 2.42f),
+                 new Vector3(-2f, 0f, 0f), new Vector3(2.18f, 0.055f, 0.46f), carbon);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Part(body, PrimitiveType.Cube, "FrontWingEndplate",
+                     new Vector3(side * 1.04f, 0.42f, 2.45f),
+                     new Vector3(0f, 0f, side * -5f), new Vector3(0.07f, 0.34f, 0.58f), accent);
+                Part(body, PrimitiveType.Cube, "FrontWingFlap",
+                     new Vector3(side * 0.55f, 0.34f, 2.76f),
+                     new Vector3(-5f, 0f, side * 3f), new Vector3(0.92f, 0.045f, 0.22f), paint);
+                Part(body, PrimitiveType.Cube, "FloorEdge",
+                     new Vector3(side * 0.83f, 0.22f, -0.25f),
+                     new Vector3(0f, 0f, side * 2f), new Vector3(0.10f, 0.13f, 2.55f), carbon);
+                Part(body, PrimitiveType.Cube, "Bargeboard",
+                     new Vector3(side * 0.72f, 0.40f, 0.15f),
+                     new Vector3(0f, 0f, side * 16f), new Vector3(0.12f, 0.48f, 0.78f), accent);
+                Part(body, PrimitiveType.Cube, "RearWingEndplate",
+                     new Vector3(side * 0.96f, 1.34f, -2.14f),
+                     new Vector3(0f, 0f, side * -3f), new Vector3(0.075f, 0.72f, 0.52f), accent);
+                Part(body, PrimitiveType.Cube, "SuspensionWishbone",
+                     new Vector3(side * 0.78f, 0.43f, 1.28f),
+                     new Vector3(0f, 0f, side * 16f), new Vector3(0.055f, 0.055f, 0.88f), carbon);
+                Part(body, PrimitiveType.Cube, "RearWishbone",
+                     new Vector3(side * 0.77f, 0.40f, -1.35f),
+                     new Vector3(0f, 0f, side * -12f), new Vector3(0.055f, 0.055f, 0.82f), carbon);
+                Part(body, PrimitiveType.Cube, "BrakeDuct",
+                     new Vector3(side * 0.98f, 0.55f, 1.38f),
+                     Vector3.zero, new Vector3(0.16f, 0.20f, 0.24f), carbon);
+            }
+            Part(body, PrimitiveType.Cube, "RearWingUpperFlap",
+                 new Vector3(0f, 1.64f, -2.15f), new Vector3(-3f, 0f, 0f),
+                 new Vector3(1.92f, 0.065f, 0.30f), paint);
+            Part(body, PrimitiveType.Cube, "RearWingLowerElement",
+                 new Vector3(0f, 1.12f, -2.18f), Vector3.zero,
+                 new Vector3(1.98f, 0.055f, 0.18f), carbon);
+            Part(body, PrimitiveType.Cube, "Diffuser",
+                 new Vector3(0f, 0.24f, -2.08f), Vector3.zero,
+                 new Vector3(1.42f, 0.16f, 0.52f), carbon);
+            for (int channel = -2; channel <= 2; channel++)
+                Part(body, PrimitiveType.Cube, "DiffuserStrake",
+                     new Vector3(channel * 0.25f, 0.34f, -2.18f), Vector3.zero,
+                     new Vector3(0.035f, 0.22f, 0.55f), carbon);
+        }
+
         private static void BuildProceduralBody(Transform body, Material bodyMat, Material accentMat,
                                                 Material carbonMat, Material helmetMat, Material glassMat,
                                                 Material brakeMat)
@@ -349,70 +398,95 @@ namespace FormulaRacer
             }
         }
 
+        private static Mesh BuildTyreMesh(float majorRadius, float tubeRadius, int radialSegments, int tubeSegments)
+        {
+            var vertices = new Vector3[(radialSegments + 1) * (tubeSegments + 1)];
+            var uvs = new Vector2[vertices.Length];
+            var triangles = new int[radialSegments * tubeSegments * 6];
+            for (int ring = 0; ring <= radialSegments; ring++)
+            {
+                float u = ring / (float)radialSegments * Mathf.PI * 2f;
+                for (int tube = 0; tube <= tubeSegments; tube++)
+                {
+                    float v = tube / (float)tubeSegments * Mathf.PI * 2f;
+                    float radius = majorRadius + Mathf.Cos(v) * tubeRadius;
+                    int index = ring * (tubeSegments + 1) + tube;
+                    vertices[index] = new Vector3(Mathf.Sin(v) * tubeRadius,
+                        Mathf.Sin(u) * radius, Mathf.Cos(u) * radius);
+                    uvs[index] = new Vector2(ring / (float)radialSegments, tube / (float)tubeSegments);
+                }
+            }
+            int tri = 0;
+            for (int ring = 0; ring < radialSegments; ring++)
+                for (int tube = 0; tube < tubeSegments; tube++)
+                {
+                    int a = ring * (tubeSegments + 1) + tube;
+                    int b = a + tubeSegments + 1;
+                    triangles[tri++] = a; triangles[tri++] = b; triangles[tri++] = a + 1;
+                    triangles[tri++] = a + 1; triangles[tri++] = b; triangles[tri++] = b + 1;
+                }
+            var mesh = new Mesh { name = "RoundedSlickTyreMesh" };
+            mesh.vertices = vertices;
+            mesh.uv = uvs;
+            mesh.triangles = triangles;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
         private static void BuildProceduralWheel(Transform spin, int xSide, Material tireMat,
                                                   Material rimMat, Material carbonMat)
         {
             float sign = xSide < 0 ? -1f : 1f;
             // Main tire
-            var tire = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            tire.name = "Tire";
+            var tire = new GameObject("RoundedSlickTyre");
             tire.layer = Car.CarLayer;
             tire.transform.SetParent(spin, false);
-            tire.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-            tire.transform.localScale = new Vector3(0.78f, 0.18f, 0.78f);
-            StripCollider(tire);
-            tire.GetComponent<MeshRenderer>().sharedMaterial = tireMat;
+            tire.AddComponent<MeshFilter>().sharedMesh = BuildTyreMesh(0.43f, 0.145f, 32, 12);
+            tire.AddComponent<MeshRenderer>().sharedMaterial = tireMat;
 
-            // Rim: 12-spoke forged wheel with center hub
-            float rimRadius = 0.44f;
-            int spokes = 12;
-            var spokesVerts = new Vector3[spokes + 1];
-            spokesVerts[0] = new Vector3(0f, 0.095f, 0f); // centre hub cap
-            for (int i = 0; i < spokes; i++)
-            {
-                float a = i * Mathf.PI * 2f / spokes + sign * 0.15f;
-                spokesVerts[i + 1] = new Vector3(Mathf.Cos(a) * rimRadius * 0.35f,
-                                                  0.095f, Mathf.Sin(a) * rimRadius * 0.35f);
-            }
-            var spokesIdx = new int[spokes * 6];
-            for (int i = 1; i < spokes + 1; i++)
-            {
-                int prev = i == 1 ? spokes : i - 1;
-                int next = i < spokes ? i + 1 : 1;
-                spokesIdx[(i - 1) * 6] = 0;
-                spokesIdx[(i - 1) * 6 + 1] = prev;
-                spokesIdx[(i - 1) * 6 + 2] = i;
-                spokesIdx[(i - 1) * 6 + 3] = i;
-                spokesIdx[(i - 1) * 6 + 4] = prev;
-                spokesIdx[(i - 1) * 6 + 5] = next;
-            }
-            var spokesMesh = new Mesh();
-            spokesMesh.vertices = spokesVerts;
-            spokesMesh.triangles = spokesIdx;
-            spokesMesh.RecalculateNormals();
-            var spokesGO = new GameObject("RimSpokes");
-            spokesGO.layer = Car.CarLayer;
-            spokesGO.transform.SetParent(spin, false);
-            spokesGO.transform.localScale = Vector3.one * rimRadius * 1.6f;
-            spokesGO.AddComponent<MeshFilter>().sharedMesh = spokesMesh;
-            spokesGO.AddComponent<MeshRenderer>().sharedMaterial = rimMat;
-
-            // Outer rim disc
+            // Metallic inner barrel and a ventilated brake disc sit inside the rounded tyre.
             var outer = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            outer.name = "RimOuter";
+            outer.name = "RimBarrel";
             outer.layer = Car.CarLayer;
             outer.transform.SetParent(spin, false);
             outer.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-            outer.transform.localScale = new Vector3(rimRadius * 1.6f, 0.1f, rimRadius * 1.6f);
+            outer.transform.localScale = new Vector3(0.68f, 0.105f, 0.68f);
             StripCollider(outer);
             outer.GetComponent<MeshRenderer>().sharedMaterial = rimMat;
+
+            var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            disc.name = "VentilatedBrakeDisc";
+            disc.layer = Car.CarLayer;
+            disc.transform.SetParent(spin, false);
+            disc.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            disc.transform.localScale = new Vector3(0.52f, 0.055f, 0.52f);
+            StripCollider(disc);
+            disc.GetComponent<MeshRenderer>().sharedMaterial = carbonMat;
+
+            // Rim: twelve raised spokes with real depth and a centre lock.
+            float rimRadius = 0.44f;
+            for (int i = 0; i < 12; i++)
+            {
+                float angle = i * Mathf.PI * 2f / 12f;
+                var spoke = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                spoke.name = "ForgedSpoke";
+                spoke.layer = Car.CarLayer;
+                spoke.transform.SetParent(spin, false);
+                spoke.transform.localPosition = new Vector3(0f, Mathf.Sin(angle) * 0.19f,
+                                                             Mathf.Cos(angle) * 0.19f);
+                spoke.transform.localRotation = Quaternion.Euler(angle * Mathf.Rad2Deg, 0f, 0f);
+                spoke.transform.localScale = new Vector3(0.09f, 0.065f, 0.34f);
+                StripCollider(spoke);
+                spoke.GetComponent<MeshRenderer>().sharedMaterial = rimMat;
+            }
 
             // Outer rim cap
             var hubCap = new GameObject("HubCap");
             hubCap.layer = Car.CarLayer;
             hubCap.transform.SetParent(spin, false);
             hubCap.transform.localScale = Vector3.one * (rimRadius * 0.6f);
-            hubCap.transform.localPosition = new Vector3(0f, 0.12f, 0f);
+            hubCap.transform.localPosition = new Vector3(0.20f, 0f, 0f);
             hubCap.AddComponent<MeshFilter>().sharedMesh = MeshFactory.Cone(rimRadius * 0.5f, 0.08f, spokes);
             hubCap.AddComponent<MeshRenderer>().sharedMaterial = carbonMat;
         }
