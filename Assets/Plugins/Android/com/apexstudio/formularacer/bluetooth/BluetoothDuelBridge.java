@@ -98,7 +98,7 @@ public final class BluetoothDuelBridge {
                 status = "WAITING FOR RACERS";
                 while (running) {
                     BluetoothSocket socket = serverSocket.accept();
-                    if (socket != null && running) addPeer(socket, true);
+                    if (socket != null && running) {\n                        if (PEERS.size() < 9) addPeer(socket, true);\n                        else closeSocket(socket);\n                    }
                 }
             } catch (Exception e) {
                 if (running) {
