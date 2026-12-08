@@ -51,6 +51,7 @@ namespace FormulaRacer
             CreateStartArea();
             CreateMenuStage();
             CreateBarriers();
+            CreateBarrierDetails();
             CreateFence();
             CreateTracksideDetails();
             // Distribute spectator venues around the full circuit, alternating sides.
@@ -64,10 +65,13 @@ namespace FormulaRacer
             }
             CreatePitComplex();
             CreateGantry();
+            CreateTracksideGantries();
+            CreateDistanceBoards();
             CreateTrees();
             CreateMountains();
             CreateBoards();
             CreateLighting();
+            CreateTracksideLighting();
             CreateReflectionProbes();
             CreateCrowdAudio();
 
@@ -333,6 +337,37 @@ namespace FormulaRacer
                 }
             }
             StaticBatchingUtility.Combine(root.gameObject);
+        }
+
+        /// <summary>Repeating barrier joints, support feet and reflective safety markers.</summary>
+        private void CreateBarrierDetails()
+        {
+            Material supportMat = Mat(new Color(0.20f, 0.22f, 0.25f), 0.65f, 0.48f);
+            Material reflectorMat = Mat(new Color(1f, 0.78f, 0.20f), 0.05f, 0.25f);
+            reflectorMat.EnableKeyword("_EMISSION");
+            reflectorMat.SetColor("_EmissionColor", new Color(0.75f, 0.42f, 0.08f));
+            var root = new GameObject("BarrierDetails").transform;
+            root.SetParent(PropsRoot, false);
+            int count = Mathf.Clamp(Mathf.RoundToInt(Track.Length / 28f), 80, 260);
+            for (int i = 0; i < count; i++)
+            {
+                float d = Track.Length * i / count;
+                Vector3 p = Track.PointAt(d);
+                Vector3 right = Track.RightAt(d);
+                Quaternion rot = Quaternion.LookRotation(Track.TangentAt(d), Vector3.up);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    Vector3 basePos = p + right * (side * (FormulaRacer.Track.BarrierOffset + 0.12f));
+                    basePos.y = p.y + 0.08f;
+                    var joint = Part(root, PrimitiveType.Cube, "BarrierJoint",
+                        basePos, rot.eulerAngles, new Vector3(0.42f, 0.16f, 0.42f), supportMat);
+                    joint.transform.position = basePos;
+                    var reflector = Part(root, PrimitiveType.Cube, "BarrierReflector",
+                        basePos + Vector3.up * 0.78f + right * (side * 0.20f),
+                        rot.eulerAngles, new Vector3(0.07f, 0.24f, 0.12f), reflectorMat);
+                    reflector.transform.position = basePos + Vector3.up * 0.78f + right * (side * 0.20f);
+                }
+            }
         }
 
         /// <summary>Continuous chain-link catch fence above the barriers, both sides of the track.</summary>
@@ -825,6 +860,75 @@ namespace FormulaRacer
             CreateText(root, "START  /  FINISH", new Vector3(0f, 7.75f, -0.31f), Quaternion.identity, 0.055f, new Color(1f, 0.82f, 0.15f), TextAnchor.MiddleCenter);
         }
 
+        /// <summary>Track-spanning timing and sector gantries away from the start line.</summary>
+        private void CreateTracksideGantries()
+        {
+            Material beamMat = Mat(new Color(0.055f, 0.065f, 0.08f), 0.62f, 0.58f);
+            Material accentMat = Mat(new Color(0.95f, 0.12f, 0.08f), 0.15f, 0.35f);
+            accentMat.EnableKeyword("_EMISSION");
+            accentMat.SetColor("_EmissionColor", new Color(0.7f, 0.035f, 0.015f));
+            string[] labels = { "SECTOR 1", "SECTOR 2", "SECTOR 3" };
+            var root = new GameObject("TracksideGantries").transform;
+            root.SetParent(PropsRoot, false);
+            for (int i = 0; i < labels.Length; i++)
+            {
+                float d = Track.Length * (i + 1f) / 4f;
+                Vector3 p = Track.PointAt(d);
+                Quaternion rotation = Quaternion.LookRotation(Track.TangentAt(d), Vector3.up);
+                var gantry = new GameObject("SectorGantry_" + (i + 1)).transform;
+                gantry.SetParent(root, false);
+                gantry.SetPositionAndRotation(p, rotation);
+                Part(gantry, PrimitiveType.Cube, "LeftSupport", new Vector3(-12.4f, 4.4f, 0f),
+                    Vector3.zero, new Vector3(0.48f, 8.8f, 0.55f), beamMat);
+                Part(gantry, PrimitiveType.Cube, "RightSupport", new Vector3(12.4f, 4.4f, 0f),
+                    Vector3.zero, new Vector3(0.48f, 8.8f, 0.55f), beamMat);
+                Part(gantry, PrimitiveType.Cube, "OverheadBeam", new Vector3(0f, 8.75f, 0f),
+                    Vector3.zero, new Vector3(25.4f, 1.15f, 0.75f), beamMat);
+                Part(gantry, PrimitiveType.Cube, "BeamAccent", new Vector3(0f, 8.15f, -0.39f),
+                    Vector3.zero, new Vector3(24.8f, 0.12f, 0.06f), accentMat);
+                Part(gantry, PrimitiveType.Cube, "TimingPanel", new Vector3(0f, 7.55f, -0.42f),
+                    Vector3.zero, new Vector3(5.4f, 0.78f, 0.12f), DarkMat);
+                CreateText(gantry, labels[i], new Vector3(0f, 7.55f, -0.50f),
+                    Quaternion.identity, 0.055f, Color.white, TextAnchor.MiddleCenter);
+            }
+        }
+
+        /// <summary>Braking reference boards placed in consistent 200/150/100/50 m sequences.</summary>
+        private void CreateDistanceBoards()
+        {
+            Material boardMat = Mat(new Color(0.92f, 0.94f, 0.96f), 0.08f, 0.30f);
+            Material frameMat = Mat(new Color(0.055f, 0.06f, 0.07f), 0.55f, 0.48f);
+            var root = new GameObject("BrakingDistanceBoards").transform;
+            root.SetParent(PropsRoot, false);
+            int zones = Mathf.Clamp(Mathf.RoundToInt(Track.Length / 1150f), 3, 7);
+            int[] markers = { 200, 150, 100, 50 };
+            for (int zone = 0; zone < zones; zone++)
+            {
+                float cornerDistance = Track.Length * (zone + 0.72f) / zones;
+                int side = zone % 2 == 0 ? 1 : -1;
+                for (int j = 0; j < markers.Length; j++)
+                {
+                    float d = cornerDistance - markers[j];
+                    Vector3 p = Track.PointAt(d);
+                    Vector3 right = Track.RightAt(d);
+                    Vector3 outward = right * side;
+                    Vector3 position = p + outward * (FormulaRacer.Track.BarrierOffset + 3.4f);
+                    position.y = p.y + 1.35f;
+                    var sign = new GameObject("Distance_" + markers[j] + "m").transform;
+                    sign.SetParent(root, false);
+                    sign.SetPositionAndRotation(position, Quaternion.LookRotation(outward, Vector3.up));
+                    Part(sign, PrimitiveType.Cube, "BoardFrame", Vector3.zero, Vector3.zero,
+                        new Vector3(1.35f, 1.05f, 0.16f), frameMat);
+                    Part(sign, PrimitiveType.Cube, "BoardFace", new Vector3(0f, 0f, -0.095f),
+                        Vector3.zero, new Vector3(1.19f, 0.89f, 0.035f), boardMat);
+                    CreateText(sign, markers[j].ToString(), new Vector3(0f, 0f, -0.12f),
+                        Quaternion.identity, 0.055f, Color.black, TextAnchor.MiddleCenter);
+                    Part(sign, PrimitiveType.Cube, "Support", new Vector3(0f, -0.95f, 0f),
+                        Vector3.zero, new Vector3(0.10f, 1.0f, 0.10f), MetalMat);
+                }
+            }
+        }
+
         private void CreateTrees()
         {
             var rng = new System.Random(8181);
@@ -961,6 +1065,48 @@ namespace FormulaRacer
                 }
             }
             DynamicGI.UpdateEnvironment();
+        }
+
+        /// <summary>Low-count trackside floodlights for night-race atmosphere without flooding mobile with lights.</summary>
+        private void CreateTracksideLighting()
+        {
+            Material poleMat = Mat(new Color(0.16f, 0.18f, 0.21f), 0.72f, 0.58f);
+            Material lampMat = Mat(new Color(0.95f, 0.86f, 0.62f), 0.05f, 0.25f);
+            lampMat.EnableKeyword("_EMISSION");
+            lampMat.SetColor("_EmissionColor", new Color(1f, 0.72f, 0.38f) * 2.2f);
+            var root = new GameObject("TracksideLighting").transform;
+            root.SetParent(PropsRoot, false);
+            int fixtures = Mathf.Clamp(Mathf.RoundToInt(Track.Length / 850f), 6, 12);
+            for (int i = 0; i < fixtures; i++)
+            {
+                float d = Track.Length * (i + 0.35f) / fixtures;
+                int side = i % 2 == 0 ? -1 : 1;
+                Vector3 p = Track.PointAt(d);
+                Vector3 right = Track.RightAt(d);
+                Vector3 position = p + right * (side * (FormulaRacer.Track.BarrierOffset + 16f));
+                position.y = p.y;
+                var fixture = new GameObject("Floodlight_" + (i + 1)).transform;
+                fixture.SetParent(root, false);
+                fixture.SetPositionAndRotation(position, Quaternion.LookRotation(Track.TangentAt(d), Vector3.up));
+                Part(fixture, PrimitiveType.Cylinder, "Mast", new Vector3(0f, 7f, 0f),
+                    Vector3.zero, new Vector3(0.22f, 7f, 0.22f), poleMat);
+                Part(fixture, PrimitiveType.Cube, "LampHousing", new Vector3(0f, 14.1f, 0f),
+                    Vector3.zero, new Vector3(2.0f, 0.32f, 0.85f), poleMat);
+                Part(fixture, PrimitiveType.Cube, "LuminousPanel", new Vector3(0f, 13.9f, -0.08f),
+                    Vector3.zero, new Vector3(1.55f, 0.08f, 0.55f), lampMat);
+                var lightObject = new GameObject("FloodlightBeam");
+                lightObject.transform.SetParent(fixture, false);
+                lightObject.transform.localPosition = new Vector3(0f, 13.7f, 0f);
+                lightObject.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                var light = lightObject.AddComponent<Light>();
+                light.type = LightType.Spot;
+                light.color = new Color(1f, 0.86f, 0.68f);
+                light.intensity = 2.0f;
+                light.range = 52f;
+                light.spotAngle = 92f;
+                light.shadows = LightShadows.None;
+                light.renderMode = LightRenderMode.Auto;
+            }
         }
 
         /// <summary>Realtime probes refreshed once give the car paint real sky/track reflections.</summary>
