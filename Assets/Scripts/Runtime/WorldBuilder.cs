@@ -50,11 +50,14 @@ namespace FormulaRacer
             CreateMenuStage();
             CreateBarriers();
             CreateFence();
-            int standCount = Mathf.Clamp(Mathf.RoundToInt(Track.Length / 1300f), 2, 6);
+            // Distribute spectator venues around the full circuit, alternating sides.
+            // Keep clear of the start/finish complex and avoid clustering stands together.
+            int standCount = Mathf.Clamp(Mathf.RoundToInt(Track.Length / 520f), 10, 24);
             for (int i = 0; i < standCount; i++)
             {
-                float progress = Track.Length * (i + 0.35f) / standCount;
-                CreateGrandstand(progress, i % 2 == 0 ? -1f : 1f, 34f);
+                float progress = Track.Length * (i + 0.5f) / standCount;
+                float side = i % 2 == 0 ? -1f : 1f;
+                CreateGrandstand(progress, side, 52f);
             }
             CreateGantry();
             CreateTrees();
@@ -363,21 +366,57 @@ namespace FormulaRacer
 
         private void CreateGrandstand(float progress, float side, float distance)
         {
-            Vector3 basePos = Track.PointAt(progress) + Track.RightAt(progress) * (side * distance);
-            basePos.y = Mathf.Max(0f, Track.PointAt(progress).y) - 0.2f;
-            var root = new GameObject("Grandstand").transform;
+            Vector3 trackPoint = Track.PointAt(progress);
+            Vector3 trackRight = Track.RightAt(progress);
+            Vector3 basePos = trackPoint + trackRight * (side * distance);
+            basePos.y = Mathf.Max(0f, trackPoint.y) - 0.2f;
+
+            var root = new GameObject("Grandstand_" + Mathf.RoundToInt(progress)).transform;
             root.SetParent(PropsRoot, false);
             root.position = basePos;
-            root.rotation = Quaternion.LookRotation(side > 0 ? -Track.RightAt(progress) : Track.RightAt(progress), Vector3.up);
+            root.rotation = Quaternion.LookRotation(side > 0f ? -trackRight : trackRight, Vector3.up);
 
-            Part(root, PrimitiveType.Cube, "Base", new Vector3(0f, 1.5f, 0f), Vector3.zero, new Vector3(44f, 3f, 14f), ConcreteMat);
-            Part(root, PrimitiveType.Cube, "Seating", new Vector3(0f, 6.2f, 0f), Vector3.zero, new Vector3(42f, 7f, 11f), CrowdMat);
-            Part(root, PrimitiveType.Cube, "Roof", new Vector3(0f, 10.3f, 0f), Vector3.zero, new Vector3(46f, 0.35f, 16f), DarkMat);
-            for (int i = -1; i <= 1; i += 2)
+            // Concrete stepped terrace and a proper roofed grandstand silhouette.
+            Part(root, PrimitiveType.Cube, "Foundation", new Vector3(0f, 0.65f, 0f),
+                 Vector3.zero, new Vector3(58f, 1.3f, 19f), ConcreteMat);
+            Part(root, PrimitiveType.Cube, "RearWall", new Vector3(0f, 4.1f, -7.7f),
+                 Vector3.zero, new Vector3(57f, 7f, 0.65f), DarkMat);
+
+            for (int row = 0; row < 8; row++)
             {
-                Part(root, PrimitiveType.Cube, "Post", new Vector3(i * 20f, 5.2f, 5.5f), Vector3.zero, new Vector3(0.35f, 10f, 0.35f), MetalMat);
-                Part(root, PrimitiveType.Cube, "Post", new Vector3(i * 20f, 5.2f, -5.5f), Vector3.zero, new Vector3(0.35f, 10f, 0.35f), MetalMat);
+                float y = 1.65f + row * 0.82f;
+                float z = 6.5f - row * 1.72f;
+                float width = 55f - row * 0.55f;
+                Part(root, PrimitiveType.Cube, "TerraceRow",
+                     new Vector3(0f, y, z), Vector3.zero,
+                     new Vector3(width, 0.32f, 2.15f), ConcreteMat);
+                Part(root, PrimitiveType.Cube, "SeatRow",
+                     new Vector3(0f, y + 0.28f, z - 0.25f), Vector3.zero,
+                     new Vector3(width - 1f, 0.28f, 0.62f), CrowdMat);
             }
+
+            // Deep canopy, fascia and structural columns.
+            Part(root, PrimitiveType.Cube, "Roof", new Vector3(0f, 9.3f, -0.5f),
+                 new Vector3(-4f, 0f, 0f), new Vector3(61f, 0.55f, 18f), DarkMat);
+            Part(root, PrimitiveType.Cube, "RoofFascia", new Vector3(0f, 9.0f, 7.7f),
+                 Vector3.zero, new Vector3(61f, 0.8f, 0.45f), BarrierRedMat);
+            for (int x = -1; x <= 1; x += 2)
+            {
+                for (int z = -1; z <= 1; z += 2)
+                {
+                    Part(root, PrimitiveType.Cube, "Support",
+                         new Vector3(x * 27.5f, 4.8f, z * 7.2f), Vector3.zero,
+                         new Vector3(0.5f, 9.6f, 0.5f), MetalMat);
+                }
+            }
+
+            // Coloured crowd fascia and a track-facing sign make every venue read as a race circuit.
+            Part(root, PrimitiveType.Cube, "StandSign",
+                 new Vector3(0f, 7.9f, 8.0f), Vector3.zero,
+                 new Vector3(25f, 1.0f, 0.28f), BoardMat);
+            CreateText(root, "GRAND PRIX  •  RACE DAY",
+                 new Vector3(0f, 7.88f, 8.17f), Quaternion.identity,
+                 0.085f, Color.white, TextAnchor.MiddleCenter);
         }
 
         private void CreateGantry()
