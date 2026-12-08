@@ -86,6 +86,7 @@ namespace FormulaRacer
         private static GUIStyle _label = new GUIStyle();
         private static GUIStyle _hit = new GUIStyle();
         private static float _lastButtonClick = -1f;
+        private static string _onlineJoinCode = "";
 
         private static readonly string[] ModeNames = { "QUICK RACE", "SINGLE RACE", "CHAMPIONSHIP", "ONLINE DUELS" };
         private static readonly string[] ModeInfo =
@@ -356,8 +357,19 @@ namespace FormulaRacer
 
         // ------------------------------------------------------------------ lobby
 
+        private static async void HostOnlineRoom()
+        {
+            await OnlineDuelSession.EnsureExists().CreateRoomAsync();
+        }
+
+        private static async void JoinOnlineRoom(string code)
+        {
+            await OnlineDuelSession.EnsureExists().JoinRoomAsync(code);
+        }
+
         private static void DrawLobby(GameBootstrap game, float vw, float vh)
         {
+            OnlineDuelSession session = OnlineDuelSession.EnsureExists();
             Panel(new Rect(0f, 0f, vw, vh), new Color(0f, 0f, 0f, 0.68f));
             float w = 1060f, h = 880f;
             float x = vw * 0.5f - w * 0.5f, y = vh * 0.5f - h * 0.5f;
@@ -367,65 +379,72 @@ namespace FormulaRacer
             Label(new Rect(x + 44f, y + 18f, w - 88f, 54f), "ONLINE DUELS", 40, White,
                 TextAnchor.MiddleLeft, FontStyle.Bold);
             Label(new Rect(x + 46f, y + 72f, w - 320f, 24f),
-                "ROOM #4821  \u2022  QUICK MATCH  \u2022  " + TrackCatalog.SelectedName.ToUpperInvariant(), 14,
+                "10-PLAYER RELAY ROOM  \\u2022  " + TrackCatalog.SelectedName.ToUpperInvariant(), 14,
                 Grey, TextAnchor.MiddleLeft, FontStyle.Bold);
 
             float blink = 0.55f + Mathf.Abs(Mathf.Sin(Time.unscaledTime * 3f)) * 0.45f;
-            Label(new Rect(x + w - 320f, y + 30f, 270f, 28f), "10 / 10 PLAYERS", 16,
+            Label(new Rect(x + w - 320f, y + 30f, 270f, 28f),
+                session.ConnectedPlayers + " / 10 CONNECTED", 16,
                 new Color(Green.r, Green.g, Green.b, blink), TextAnchor.MiddleRight, FontStyle.Bold);
 
-            int joined = Mathf.Clamp(1 + Mathf.FloorToInt((Time.unscaledTime - game.LobbyOpenedAt) * 9f), 1, 10);
+            Label(new Rect(x + 54f, y + 128f, 300f, 30f), "CREATE A PRIVATE ROOM", 16,
+                White, TextAnchor.MiddleLeft, FontStyle.Bold);
+            if (Button(new Rect(x + 54f, y + 166f, 280f, 54f),
+                session.IsConnected && session.IsHost ? "ROOM CREATED" : "CREATE ROOM", true) &&
+                !session.IsConnected)
+                HostOnlineRoom();
 
-            float rowY = y + 118f;
+            Label(new Rect(x + 380f, y + 128f, 300f, 30f), "JOIN WITH ROOM CODE", 16,
+                White, TextAnchor.MiddleLeft, FontStyle.Bold);
+            _onlineJoinCode = GUI.TextField(new Rect(x + 380f, y + 166f, 250f, 54f),
+                _onlineJoinCode, 12);
+            if (Button(new Rect(x + 646f, y + 166f, 180f, 54f), "JOIN ROOM", false) &&
+                !session.IsConnected)
+                JoinOnlineRoom(_onlineJoinCode);
+
+            if (!string.IsNullOrEmpty(session.JoinCode))
+            {
+                Label(new Rect(x + 54f, y + 244f, 250f, 28f), "SHARE THIS ROOM CODE", 13,
+                    Grey, TextAnchor.MiddleLeft, FontStyle.Bold);
+                Label(new Rect(x + 54f, y + 272f, 320f, 58f), session.JoinCode, 34,
+                    Yellow, TextAnchor.MiddleLeft, FontStyle.Bold);
+            }
+
+            Label(new Rect(x + 54f, y + 344f, w - 108f, 30f),
+                "CONNECTION STATUS: " + session.Status, 15,
+                session.IsConnected ? Green : Grey, TextAnchor.MiddleLeft, FontStyle.Bold);
+
+            float rowY = y + 394f;
             for (int i = 0; i < 10; i++)
             {
-                TeamInfo t = TeamCatalog.Teams[i];
-                bool me = i == TeamCatalog.Teams.Length - 1;
-                var r = new Rect(x + 44f, rowY + i * 56f, w - 88f, 48f);
-                bool ready = i < joined;
-
-                Panel(r, me ? new Color(0.03f, 0.16f, 0.20f, 0.95f)
-                            : new Color(0.02f, 0.034f, 0.052f, 0.9f));
-                Panel(new Rect(r.x, r.y, 5f, r.height),
-                    ready ? t.Livery.Body : new Color(0.16f, 0.19f, 0.25f));
-
-                Label(new Rect(r.x + 18f, r.y, 46f, r.height), (i + 1).ToString("00"), 16,
-                    new Color(0.5f, 0.57f, 0.67f), TextAnchor.MiddleLeft, FontStyle.Bold);
-
-                if (ready)
-                {
-                    Label(new Rect(r.x + 70f, r.y, 350f, r.height), t.TeamName.ToUpperInvariant(), 18,
-                        White, TextAnchor.MiddleLeft, FontStyle.Bold);
-                    Label(new Rect(r.x + 400f, r.y, 240f, r.height), t.DriverName, 15,
-                        new Color(0.72f, 0.77f, 0.85f), TextAnchor.MiddleLeft);
-                    Label(new Rect(r.x + 650f, r.y, 120f, r.height),
-                        TeamCatalog.DuelPing[i] + " MS", 14, new Color(0.55f, 0.62f, 0.72f),
-                        TextAnchor.MiddleRight);
-                    Label(new Rect(r.x + 780f, r.y, 150f, r.height), me ? "YOU" : "READY", 14,
-                        me ? Cyan : Green, TextAnchor.MiddleRight, FontStyle.Bold);
-                }
-                else
-                {
-                    Label(new Rect(r.x + 70f, r.y, 700f, r.height), "JOINING LOBBY \u2026", 14,
-                        new Color(0.4f, 0.46f, 0.56f), TextAnchor.MiddleLeft, FontStyle.Bold);
-                }
+                var r = new Rect(x + 54f, rowY + i * 35f, w - 108f, 30f);
+                bool connected = i < session.ConnectedPlayers;
+                Panel(r, connected ? new Color(0.025f, 0.12f, 0.10f, 0.92f)
+                                    : new Color(0.02f, 0.034f, 0.052f, 0.72f));
+                Panel(new Rect(r.x, r.y, 4f, r.height),
+                    connected ? Green : new Color(0.16f, 0.19f, 0.25f));
+                Label(new Rect(r.x + 14f, r.y, 80f, r.height), (i + 1).ToString("00"), 13,
+                    Grey, TextAnchor.MiddleLeft, FontStyle.Bold);
+                Label(new Rect(r.x + 100f, r.y, 420f, r.height),
+                    connected ? (i == 0 && session.IsHost ? "HOST" : "CONNECTED RACER")
+                              : "OPEN GRID SLOT", 13,
+                    connected ? White : Grey, TextAnchor.MiddleLeft, FontStyle.Bold);
+                Label(new Rect(r.x + r.width - 150f, r.y, 130f, r.height),
+                    connected ? "CONNECTED" : "WAITING", 12,
+                    connected ? Green : Grey, TextAnchor.MiddleRight, FontStyle.Bold);
             }
 
-            if (joined >= 10)
-            {
-                if (Button(new Rect(x + 44f, y + h - 84f, 360f, 56f), "START DUEL", true))
-                    game.StartOnlineDuel();
-            }
-            else
-            {
-                Panel(new Rect(x + 44f, y + h - 84f, 360f, 56f), new Color(0.05f, 0.07f, 0.1f, 0.9f));
-                Label(new Rect(x + 44f, y + h - 84f, 360f, 56f), "WAITING FOR PLAYERS \u2026", 15,
-                    new Color(0.45f, 0.52f, 0.62f), TextAnchor.MiddleCenter, FontStyle.Bold);
-            }
+            if (session.IsConnected &&
+                Button(new Rect(x + 54f, y + h - 82f, 220f, 52f), "LEAVE ROOM", false))
+                session.LeaveRoom();
 
-            if (Button(new Rect(x + 420f, y + h - 84f, 220f, 56f), "BACK", false)) game.MenuPage = 0;
-            Label(new Rect(x + 660f, y + h - 84f, w - 704f, 56f),
-                "2 LAPS  \u2022  ARCADE RULES", 13, Grey, TextAnchor.MiddleRight, FontStyle.Bold);
+            Panel(new Rect(x + 300f, y + h - 82f, 430f, 52f), new Color(0.05f, 0.07f, 0.1f, 0.9f));
+            Label(new Rect(x + 314f, y + h - 82f, 402f, 52f),
+                "RACE SIMULATION SYNC IS THE NEXT STEP", 12,
+                new Color(0.72f, 0.77f, 0.85f), TextAnchor.MiddleCenter, FontStyle.Bold);
+
+            if (Button(new Rect(x + w - 250f, y + h - 82f, 196f, 52f), "BACK", false))
+                game.MenuPage = 0;
         }
 
         // ------------------------------------------------------------------ standings
