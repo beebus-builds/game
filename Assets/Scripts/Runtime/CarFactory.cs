@@ -29,8 +29,9 @@ namespace FormulaRacer
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
 
             var box = root.AddComponent<BoxCollider>();
-            box.center = new Vector3(0f, 0.42f, 0f);
-            box.size = new Vector3(2.15f, 0.75f, 4.6f);
+            // Slightly fuller collision envelope to match the upgraded visual scale.
+            box.center = new Vector3(0f, 0.45f, 0f);
+            box.size = new Vector3(2.32f, 0.81f, 4.95f);
             box.material = new PhysicsMaterial("CarBody")
             {
                 dynamicFriction = 0.15f,
@@ -44,6 +45,9 @@ namespace FormulaRacer
 
             var body = new GameObject("BodyVisual").transform;
             body.SetParent(root.transform, false);
+            // Give the concept car a stronger on-track presence without changing handling.
+            const float visualScale = 1.08f;
+            body.localScale = Vector3.one * visualScale;
 
             CarLivery livery = team.Livery;
             Material bodyMat = AssetLibrary.CarPaint(livery.Body, 0.85f, 0.55f);
@@ -114,11 +118,12 @@ namespace FormulaRacer
                     var pivot = new GameObject(front ? (xSide < 0 ? "FL" : "FR") : (xSide < 0 ? "RL" : "RR"));
                     pivot.layer = Car.CarLayer;
                     pivot.transform.SetParent(root.transform, false);
-                    pivot.transform.localPosition = WheelPivot(front, xSide, bodyPrefab != null);
+                    pivot.transform.localPosition = WheelPivot(front, xSide, bodyPrefab != null) * visualScale;
 
                     var spin = new GameObject("Spin");
                     spin.layer = Car.CarLayer;
                     spin.transform.SetParent(pivot.transform, false);
+                    spin.transform.localScale = Vector3.one * visualScale;
 
                     GameObject wheelPrefab = AssetLibrary.Model("FormulaWheel" + corner);
                     if (wheelPrefab == null) wheelPrefab = AssetLibrary.Model("FormulaWheel");
