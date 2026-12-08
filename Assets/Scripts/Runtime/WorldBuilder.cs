@@ -530,6 +530,61 @@ namespace FormulaRacer
                     0.045f, Color.white, TextAnchor.MiddleCenter);
             }
 
+            // Dedicated pit lane between the garages and the racing surface.
+            // The short modular slabs follow the start straight so the lane remains aligned
+            // with each circuit's own opening direction instead of using world-space axes.
+            Material pitAsphalt = Mat(new Color(0.105f, 0.115f, 0.13f), 0.05f, 0.28f);
+            Material pitMarking = Mat(new Color(0.92f, 0.93f, 0.88f), 0f, 0.22f);
+            for (int segment = 0; segment < 22; segment++)
+            {
+                float x = -63f + segment * 6f;
+                Part(complex, PrimitiveType.Cube, "PitLaneSurface",
+                     new Vector3(x, 0.055f, 19f), Vector3.zero,
+                     new Vector3(6.08f, 0.11f, 8.2f), pitAsphalt);
+                Part(complex, PrimitiveType.Cube, "PitLaneTrackSideLine",
+                     new Vector3(x, 0.12f, 23.0f), Vector3.zero,
+                     new Vector3(6.08f, 0.025f, 0.12f), pitMarking);
+                Part(complex, PrimitiveType.Cube, "PitLaneGarageSideLine",
+                     new Vector3(x, 0.12f, 15.0f), Vector3.zero,
+                     new Vector3(6.08f, 0.025f, 0.12f), pitMarking);
+            }
+
+            // Individual pit boxes are painted in front of the corresponding garage doors.
+            for (int bay = 0; bay < 10; bay++)
+            {
+                float x = -45f + bay * 10f;
+                Part(complex, PrimitiveType.Cube, "PitBoxFront",
+                     new Vector3(x, 0.135f, 22.15f), Vector3.zero,
+                     new Vector3(8.8f, 0.025f, 0.12f), pitMarking);
+                Part(complex, PrimitiveType.Cube, "PitBoxRear",
+                     new Vector3(x, 0.135f, 15.85f), Vector3.zero,
+                     new Vector3(8.8f, 0.025f, 0.12f), pitMarking);
+                for (int side = -1; side <= 1; side += 2)
+                    Part(complex, PrimitiveType.Cube, "PitBoxSide",
+                         new Vector3(x + side * 4.35f, 0.135f, 19f), Vector3.zero,
+                         new Vector3(0.12f, 0.025f, 6.3f), pitMarking);
+                CreateText(complex, "BOX " + (bay + 1),
+                    new Vector3(x, 0.16f, 19f), Quaternion.Euler(90f, 0f, 0f),
+                    0.035f, Color.white, TextAnchor.MiddleCenter);
+            }
+
+            // A continuous pit wall separates the lane from the main straight.
+            Part(complex, PrimitiveType.Cube, "PitWall",
+                 new Vector3(0f, 0.62f, 25.2f), Vector3.zero,
+                 new Vector3(132f, 1.24f, 0.42f), ConcreteMat);
+            Part(complex, PrimitiveType.Cube, "PitWallTop",
+                 new Vector3(0f, 1.27f, 25.2f), Vector3.zero,
+                 new Vector3(132f, 0.12f, 0.58f), BarrierRedMat);
+            Part(complex, PrimitiveType.Cube, "PitSpeedLimitSign",
+                 new Vector3(-61f, 2.0f, 24.8f), Vector3.zero,
+                 new Vector3(3.2f, 2.4f, 0.18f), BoardMat);
+            CreateText(complex, "PIT LANE",
+                new Vector3(-61f, 2.0f, 24.92f), Quaternion.identity,
+                0.055f, Color.white, TextAnchor.MiddleCenter);
+            Part(complex, PrimitiveType.Cube, "PitExitMarker",
+                 new Vector3(64f, 0.18f, 19f), Vector3.zero,
+                 new Vector3(1.0f, 0.08f, 8.2f), trim);
+
             // Timing tower and hospitality blocks give each selected venue a recognisable paddock silhouette.
             var tower = new GameObject("TimingTower").transform;
             tower.SetParent(complex, false);
