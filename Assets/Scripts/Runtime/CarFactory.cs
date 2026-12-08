@@ -422,8 +422,8 @@ namespace FormulaRacer
                 {
                     int a = ring * (tubeSegments + 1) + tube;
                     int b = a + tubeSegments + 1;
-                    triangles[tri++] = a; triangles[tri++] = b; triangles[tri++] = a + 1;
-                    triangles[tri++] = a + 1; triangles[tri++] = b; triangles[tri++] = b + 1;
+                    triangles[tri++] = a; triangles[tri++] = a + 1; triangles[tri++] = b;
+                    triangles[tri++] = a + 1; triangles[tri++] = b + 1; triangles[tri++] = b;
                 }
             var mesh = new Mesh { name = "RoundedSlickTyreMesh" };
             mesh.vertices = vertices;
@@ -487,6 +487,7 @@ namespace FormulaRacer
             hubCap.transform.SetParent(spin, false);
             hubCap.transform.localScale = Vector3.one * (rimRadius * 0.6f);
             hubCap.transform.localPosition = new Vector3(0.20f, 0f, 0f);
+            hubCap.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
             hubCap.AddComponent<MeshFilter>().sharedMesh = MeshFactory.Cone(rimRadius * 0.5f, 0.08f, spokes);
             hubCap.AddComponent<MeshRenderer>().sharedMaterial = carbonMat;
         }
