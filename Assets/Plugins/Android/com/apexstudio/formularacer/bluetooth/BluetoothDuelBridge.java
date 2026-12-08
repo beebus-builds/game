@@ -98,7 +98,10 @@ public final class BluetoothDuelBridge {
                 status = "WAITING FOR RACERS";
                 while (running) {
                     BluetoothSocket socket = serverSocket.accept();
-                    if (socket != null && running) {\n                        if (PEERS.size() < 9) addPeer(socket, true);\n                        else closeSocket(socket);\n                    }
+                    if (socket != null && running) {
+                        if (PEERS.size() < 9) addPeer(socket, true);
+                        else closeSocket(socket);
+                    }
                 }
             } catch (Exception e) {
                 if (running) {
@@ -215,7 +218,12 @@ public final class BluetoothDuelBridge {
                         new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
                     String line;
                     while (running && open && (line = input.readLine()) != null) {
-                        if (line.length() <= 8192) {\n                            INBOX.offer(line);\n                            if (hosting) {\n                                for (Peer other : PEERS) if (other != this) other.write(line);\n                            }\n                        }
+                        if (line.length() <= 8192) {
+                            INBOX.offer(line);
+                            if (hosting) {
+                                for (Peer other : PEERS) if (other != this) other.write(line);
+                            }
+                        }
                     }
                 } catch (Exception e) {
                     Log.d(TAG, "Peer disconnected", e);
@@ -233,7 +241,8 @@ public final class BluetoothDuelBridge {
             try {
                 if (open && output != null) {
                     output.write(message.getBytes(StandardCharsets.UTF_8));
-                    output.write('\n');
+                    output.write('
+');
                     output.flush();
                 }
             } catch (Exception e) { close(); }
