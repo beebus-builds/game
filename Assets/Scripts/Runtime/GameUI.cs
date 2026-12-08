@@ -415,7 +415,7 @@ namespace FormulaRacer
                 White, TextAnchor.MiddleLeft, FontStyle.Bold);
 
             var devices = session.PairedDevices;
-            int visible = Mathf.Min(devices.Count, 8);
+            int visible = Mathf.Min(devices.Count, 7);
             if (visible == 0)
             {
                 Panel(new Rect(x + 54f, y + 330f, w - 108f, 86f), new Color(0.02f, 0.034f, 0.052f, 0.72f));
@@ -440,10 +440,10 @@ namespace FormulaRacer
 
             if (session.IsHosting || session.IsConnected)
             {
-                Label(new Rect(x + 54f, y + 790f, 400f, 30f),
+                Label(new Rect(x + 54f, y + 744f, 400f, 30f),
                     (session.IsHosting ? "HOST" : "PLAYER") + "  \\u2022  " + session.ConnectedPeers + " PEER(S)",
                     15, Green, TextAnchor.MiddleLeft, FontStyle.Bold);
-                if (Button(new Rect(x + 470f, y + 780f, 220f, 52f), "LEAVE ROOM", false))
+                if (Button(new Rect(x + 470f, y + 736f, 220f, 52f), "LEAVE ROOM", false))
                     session.LeaveRoom();
             }
 
