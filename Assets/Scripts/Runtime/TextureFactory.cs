@@ -242,10 +242,31 @@ namespace FormulaRacer
                 {
                     int x = 7 + col * 12 + rng.Next(-1, 2);
                     Color32 c = shirts[rng.Next(shirts.Length)];
+                    // Shirt/body silhouette.
                     for (int yy = 0; yy < 9; yy++)
                         for (int xx = 0; xx < 7; xx++)
                             if (x + xx < w && y + yy < h)
                                 px[(y + yy) * w + x + xx] = c;
+
+                    // Raised, waving arms make the repeating grandstand crowd read as cheering fans.
+                    for (int arm = 0; arm < 2; arm++)
+                    {
+                        int shoulderX = x + (arm == 0 ? 1 : 5);
+                        int shoulderY = y + 3;
+                        for (int step = 0; step < 7; step++)
+                        {
+                            int ax = shoulderX + (arm == 0 ? -step / 2 : step / 2);
+                            int ay = shoulderY - step;
+                            if (ax >= 0 && ax < w && ay >= 0 && ay < h)
+                                px[ay * w + ax] = c;
+                        }
+                        int handX = shoulderX + (arm == 0 ? -3 : 3);
+                        int handY = shoulderY - 7;
+                        if (handX >= 0 && handX < w && handY >= 0 && handY < h)
+                            px[handY * w + handX] = new Color32(224, 184, 150, 255);
+                    }
+
+                    // Head above the shirt.
                     for (int yy = 9; yy < 13; yy++)
                         for (int xx = 1; xx < 6; xx++)
                             if (x + xx < w && y + yy < h)
