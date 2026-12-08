@@ -87,6 +87,8 @@ namespace FormulaRacer
         private static GUIStyle _hit = new GUIStyle();
         private static float _lastButtonClick = -1f;
         private static string _onlineJoinCode = "";
+        private static bool _bluetoothTab;
+        private static int _selectedBluetoothDevice = -1;
 
         private static readonly string[] ModeNames = { "QUICK RACE", "SINGLE RACE", "CHAMPIONSHIP", "ONLINE DUELS" };
         private static readonly string[] ModeInfo =
@@ -94,7 +96,7 @@ namespace FormulaRacer
             "JUMP STRAIGHT IN  \u2022  10 CARS",
             "CHOOSE YOUR CIRCUIT",
             "3 ROUNDS  \u2022  POINTS TITLE",
-            "10-PLAYER LOBBIES"
+            "ONLINE + BLUETOOTH DUELS"
         };
         private static readonly string[] ModeBadges = { "01", "02", "03", "04" };
         private static Color ModeAccent(int i)
@@ -369,6 +371,92 @@ namespace FormulaRacer
 
         private static void DrawLobby(GameBootstrap game, float vw, float vh)
         {
+            if (_bluetoothTab) DrawBluetoothLobby(game, vw, vh);
+            else DrawOnlineLobby(game, vw, vh);
+        }
+
+        private static void DrawDuelTabs(float x, float y, float w)
+        {
+            float tabW = 142f;
+            if (Button(new Rect(x + w - 310f, y, tabW, 38f), "ONLINE", !_bluetoothTab))
+                _bluetoothTab = false;
+            if (Button(new Rect(x + w - 158f, y, tabW, 38f), "BLUETOOTH", _bluetoothTab))
+                _bluetoothTab = true;
+        }
+
+        private static void DrawBluetoothLobby(GameBootstrap game, float vw, float vh)
+        {
+            BluetoothDuelSession session = BluetoothDuelSession.EnsureExists();
+            Panel(new Rect(0f, 0f, vw, vh), new Color(0f, 0f, 0f, 0.68f));
+            float w = 1060f, h = 880f;
+            float x = vw * 0.5f - w * 0.5f, y = vh * 0.5f - h * 0.5f;
+            Panel(new Rect(x, y, w, h), new Color(0.012f, 0.024f, 0.03f, 0.98f));
+            Panel(new Rect(x, y, 7f, h), Cyan);
+            Label(new Rect(x + 44f, y + 18f, 500f, 54f), "BLUETOOTH DUELS", 40, White,
+                TextAnchor.MiddleLeft, FontStyle.Bold);
+            DrawDuelTabs(x, y + 80f, w);
+            Label(new Rect(x + 46f, y + 76f, 620f, 24f),
+                "NEARBY ANDROID PHONES  \\u2022  NO INTERNET REQUIRED", 14,
+                Grey, TextAnchor.MiddleLeft, FontStyle.Bold);
+
+            Label(new Rect(x + 54f, y + 142f, w - 108f, 30f),
+                "STATUS: " + session.Status, 15, session.IsConnected || session.IsHosting ? Green : Grey,
+                TextAnchor.MiddleLeft, FontStyle.Bold);
+
+            if (Button(new Rect(x + 54f, y + 192f, 300f, 58f), "HOST BLUETOOTH ROOM", true) &&
+                !session.IsHosting && !session.IsConnected)
+                session.StartHost();
+
+            if (Button(new Rect(x + 380f, y + 192f, 300f, 58f), "REFRESH PAIRED DEVICES", false))
+                session.RefreshPairedDevices();
+
+            Label(new Rect(x + 54f, y + 286f, w - 108f, 30f),
+                "PAIRED DEVICES  \\u2022  PAIR PHONES IN ANDROID SETTINGS FIRST", 15,
+                White, TextAnchor.MiddleLeft, FontStyle.Bold);
+
+            var devices = session.PairedDevices;
+            int visible = Mathf.Min(devices.Count, 8);
+            if (visible == 0)
+            {
+                Panel(new Rect(x + 54f, y + 330f, w - 108f, 86f), new Color(0.02f, 0.034f, 0.052f, 0.72f));
+                Label(new Rect(x + 74f, y + 330f, w - 148f, 86f),
+                    "No paired devices found. Pair the host and player phones in Android Bluetooth settings, then refresh.",
+                    15, Grey, TextAnchor.MiddleCenter, FontStyle.Normal);
+            }
+            for (int i = 0; i < visible; i++)
+            {
+                BluetoothDuelSession.Device device = devices[i];
+                float rowY = y + 330f + i * 58f;
+                Rect row = new Rect(x + 54f, rowY, w - 108f, 48f);
+                Panel(row, new Color(0.025f, 0.045f, 0.065f, 0.92f));
+                Label(new Rect(row.x + 16f, row.y, 470f, row.height), device.name, 16,
+                    White, TextAnchor.MiddleLeft, FontStyle.Bold);
+                Label(new Rect(row.x + 490f, row.y, 220f, row.height), device.address, 12,
+                    Grey, TextAnchor.MiddleLeft, FontStyle.Normal);
+                if (Button(new Rect(row.x + row.width - 190f, row.y + 5f, 170f, 38f),
+                    "CONNECT", false) && !session.IsConnected)
+                    session.JoinDevice(device.address);
+            }
+
+            if (session.IsHosting || session.IsConnected)
+            {
+                Label(new Rect(x + 54f, y + 790f, 400f, 30f),
+                    (session.IsHosting ? "HOST" : "PLAYER") + "  \\u2022  " + session.ConnectedPeers + " PEER(S)",
+                    15, Green, TextAnchor.MiddleLeft, FontStyle.Bold);
+                if (Button(new Rect(x + 470f, y + 780f, 220f, 52f), "LEAVE ROOM", false))
+                    session.LeaveRoom();
+            }
+
+            Panel(new Rect(x + 54f, y + h - 82f, 650f, 52f), new Color(0.05f, 0.07f, 0.1f, 0.9f));
+            Label(new Rect(x + 68f, y + h - 82f, 622f, 52f),
+                "LOCAL SOCKET LOBBY READY  •  RACE SYNC STILL IN DEVELOPMENT", 12,
+                new Color(0.72f, 0.77f, 0.85f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            if (Button(new Rect(x + w - 250f, y + h - 82f, 196f, 52f), "BACK", false))
+                game.MenuPage = 0;
+        }
+
+        private static void DrawOnlineLobby(GameBootstrap game, float vw, float vh)
+        {
             OnlineDuelSession session = OnlineDuelSession.EnsureExists();
             Panel(new Rect(0f, 0f, vw, vh), new Color(0f, 0f, 0f, 0.68f));
             float w = 1060f, h = 880f;
@@ -378,7 +466,8 @@ namespace FormulaRacer
 
             Label(new Rect(x + 44f, y + 18f, w - 88f, 54f), "ONLINE DUELS", 40, White,
                 TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(x + 46f, y + 72f, w - 320f, 24f),
+            DrawDuelTabs(x, y + 80f, w);
+            Label(new Rect(x + 46f, y + 72f, w - 470f, 24f),
                 "10-PLAYER RELAY ROOM  \\u2022  " + TrackCatalog.SelectedName.ToUpperInvariant(), 14,
                 Grey, TextAnchor.MiddleLeft, FontStyle.Bold);
 
