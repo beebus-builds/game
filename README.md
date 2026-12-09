@@ -4,10 +4,14 @@ A first-person arena survival shooter built with Unity 6. This repository has be
 
 ## Gameplay
 - First-person WASD movement, mouse aiming and sprinting.
-- Automatic assault rifle with a 30-round magazine, reserve ammunition and timed reloads.
+- Three selectable weapons: assault rifle, tactical pistol and combat shotgun, each with separate magazines, reserves, fire rates and damage.
+- Animated reload sequence with magazine movement and weapon tilt.
+- Throwable fragmentation grenades with a timed fuse, bouncing, blast radius and area damage.
+- Procedurally assembled soldier models with helmets, armor, limbs and animated movement.
 - Hitscan shooting with recoil, weapon sway, muzzle flash, procedural gunfire, bullet tracers and impact feedback.
 - Headshot multipliers, hit markers, enemy health bars and headshot tracking.
-- Hostile enemies that pursue, strafe, fire when they have line of sight and use simple obstacle steering.
+- Hostile enemies with three combat roles: flankers, ranged support and assault units.
+- Enemies pursue, strafe, reposition, fire when they have line of sight and use simple obstacle steering.
 - Armored heavy enemies with increased health and damage, plus collectible supply crates that restore health and ammunition.
 - Escalating survival waves with increasing enemy counts and movement speed.
 - Health, ammunition, wave, elimination and headshot HUD, damage feedback, pause and mission-failed screens.
