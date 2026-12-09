@@ -5,10 +5,12 @@ A first-person arena survival shooter built with Unity 6. This repository has be
 ## Gameplay
 - First-person WASD movement, mouse aiming and sprinting.
 - Automatic assault rifle with a 30-round magazine, reserve ammunition and timed reloads.
-- Hitscan shooting, enemy hit detection, impact feedback and elimination tracking.
-- Hostile enemies that pursue and attack the player.
+- Hitscan shooting with recoil, weapon sway, muzzle flash, procedural gunfire, bullet tracers and impact feedback.
+- Headshot multipliers, hit markers, enemy health bars and headshot tracking.
+- Hostile enemies that pursue, strafe, fire when they have line of sight and use simple obstacle steering.
+- Armored heavy enemies with increased health and damage, plus collectible supply crates that restore health and ammunition.
 - Escalating survival waves with increasing enemy counts and movement speed.
-- Health, ammunition, wave and elimination HUD, damage feedback, pause and mission-failed screens.
+- Health, ammunition, wave, elimination and headshot HUD, damage feedback, pause and mission-failed screens.
 - Runtime-generated arena, cover lanes, perimeter walls, towers and lighting.
 
 ## Controls
