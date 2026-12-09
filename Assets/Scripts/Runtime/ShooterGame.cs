@@ -409,9 +409,12 @@ namespace TacticalShooter
             Material armorMat = e.isHeavy ? heavyMat : enemyMat;
             WeaponPart("Combat torso", PrimitiveType.Cube, root, new Vector3(0,.08f,0), e.isHeavy ? new Vector3(.82f,.68f,.42f) : new Vector3(.62f,.62f,.34f), armorMat);
             WeaponPart("Chest plate", PrimitiveType.Cube, root, new Vector3(0,.12f,.19f), new Vector3(.48f,.34f,.055f), wallMat);
+            WeaponPart("Field backpack", PrimitiveType.Cube, root, new Vector3(0,.12f,-.23f), new Vector3(.42f,.48f,.18f), heavyMat);
             WeaponPart("Utility belt", PrimitiveType.Cube, root, new Vector3(0,-.22f,0), new Vector3(.58f,.12f,.36f), accentMat);
             e.leftArm = WeaponPart("Left arm", PrimitiveType.Capsule, root, new Vector3(-.39f,-.02f,.02f), new Vector3(.19f,.48f,.19f), armorMat).transform;
             e.rightArm = WeaponPart("Right arm", PrimitiveType.Capsule, root, new Vector3(.39f,-.02f,.02f), new Vector3(.19f,.48f,.19f), armorMat).transform;
+            WeaponPart("Soldier rifle receiver", PrimitiveType.Cube, root, new Vector3(.18f,-.12f,.31f), new Vector3(.12f,.11f,.48f), wallMat);
+            WeaponPart("Soldier rifle barrel", PrimitiveType.Cylinder, root, new Vector3(.18f,-.12f,.59f), new Vector3(.022f,.18f,.022f), accentMat).transform.localRotation = Quaternion.Euler(90,0,0);
             e.leftLeg = WeaponPart("Left leg", PrimitiveType.Capsule, root, new Vector3(-.17f,-.57f,0), new Vector3(.23f,.58f,.23f), heavyMat).transform;
             e.rightLeg = WeaponPart("Right leg", PrimitiveType.Capsule, root, new Vector3(.17f,-.57f,0), new Vector3(.23f,.58f,.23f), heavyMat).transform;
             WeaponPart("Left boot", PrimitiveType.Cube, root, new Vector3(-.17f,-.88f,.07f), new Vector3(.25f,.13f,.38f), wallMat);
@@ -654,6 +657,7 @@ namespace TacticalShooter
                 {
                     reserve = Mathf.Min(240, reserve + 45);
                     health = Mathf.Min(100, health + 18f);
+                    grenadesRemaining = Mathf.Min(5, grenadesRemaining + 1);
                     Destroy(pickup);
                     pickups.RemoveAt(i);
                 }
