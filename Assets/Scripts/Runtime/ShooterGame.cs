@@ -21,6 +21,7 @@ namespace TacticalShooter
         Transform weaponRoot;
         Transform magazine;
         Light muzzleLight;
+        GameObject muzzleFlashVisual;
         Material tracerMat;
         AudioClip rifleShotClip, enemyShotClip;
         int[] weaponAmmo = { 30, 12, 8 };
@@ -94,6 +95,9 @@ namespace TacticalShooter
             emissiveMat = MakeMat(new Color(.18f,.52f,.72f), .35f);
             emissiveMat.EnableKeyword("_EMISSION");
             emissiveMat.SetColor("_EmissionColor", new Color(.08f,.35f,.65f)*1.6f);
+            flashMat = MakeMat(new Color(1f,.48f,.08f), .05f);
+            flashMat.EnableKeyword("_EMISSION");
+            flashMat.SetColor("_EmissionColor", new Color(1f,.22f,.025f)*3.5f);
             Shader tracerShader = Shader.Find("Sprites/Default");
             if (tracerShader == null) tracerShader = Shader.Find("Unlit/Color");
             if (tracerShader == null) tracerShader = Shader.Find("Standard");
@@ -302,6 +306,16 @@ namespace TacticalShooter
             muzzleLight.range = 5f;
             muzzleLight.intensity = 3.5f;
             muzzleLight.enabled = false;
+            var flashOrb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            flashOrb.name = "Visible muzzle flash";
+            flashOrb.transform.SetParent(cam.transform, false);
+            flashOrb.transform.localPosition = new Vector3(.28f,-.2f,1.08f);
+            flashOrb.transform.localScale = new Vector3(.12f,.12f,.28f);
+            flashOrb.GetComponent<Renderer>().sharedMaterial = flashMat;
+            var flashCollider = flashOrb.GetComponent<Collider>();
+            if (flashCollider != null) Destroy(flashCollider);
+            muzzleFlashVisual = flashOrb;
+            muzzleFlashVisual.SetActive(false);
         }
 
         GameObject WeaponPart(string name, PrimitiveType shape, Transform parent, Vector3 position, Vector3 scale, Material material)
@@ -387,7 +401,11 @@ namespace TacticalShooter
             UpdatePickups();
             UpdateGrenades();
             AnimateReload();
-            if (muzzleLight != null && muzzleLight.enabled && Time.time >= flashUntil) muzzleLight.enabled = false;
+            if (muzzleLight != null && muzzleLight.enabled && Time.time >= flashUntil)
+            {
+                muzzleLight.enabled = false;
+                if (muzzleFlashVisual != null) muzzleFlashVisual.SetActive(false);
+            }
             if(damageFlash>0) damageFlash-=Time.deltaTime;
             if(enemies.Count==0 && waveDelay<=0) waveDelay=2.5f;
             if(waveDelay>0 && (waveDelay-=Time.deltaTime)<=0){ wave++; SpawnWave(); }
@@ -425,7 +443,8 @@ namespace TacticalShooter
             weapon.localPosition+=new Vector3(0,0,-.075f);
             look.y = Mathf.Clamp(look.y + .65f, -82f, 82f);
             muzzleLight.enabled = true;
-            flashUntil = Time.time + .045f;
+            if (muzzleFlashVisual != null) muzzleFlashVisual.SetActive(true);
+            flashUntil = Time.time + .055f;
             if (audioSource != null && rifleShotClip != null) audioSource.PlayOneShot(rifleShotClip, .55f);
             lastHitHeadshot = false;
             int pellets = currentWeapon == 2 ? 7 : 1;
