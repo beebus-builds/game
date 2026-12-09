@@ -18,18 +18,22 @@ namespace TacticalShooter
         Transform actor;
         CharacterController controller;
         Transform weapon;
+        Light muzzleLight;
+        Material tracerMat;
+        AudioClip rifleShotClip, enemyShotClip;
         int ammo = MagSize, reserve = 180, kills, wave = 1;
-        float health = 100, fireAt, reloadAt, damageFlash, waveDelay;
-        bool reloading, paused, gameOver;
+        float health = 100, fireAt, reloadAt, damageFlash, waveDelay, flashUntil, hitMarkerUntil;
+        bool reloading, paused, gameOver, lastHitHeadshot;
+        int headshots;
         Vector2 look;
         GUIStyle title, hud, small, button;
-        Material playerMat, enemyMat, floorMat, wallMat, accentMat;
+        Material enemyMat, floorMat, wallMat, accentMat;
         AudioSource audioSource;
 
         public sealed class Enemy
         {
             public Transform root;
-            public float health = 100, attackAt, speed;
+            public float health = 100, attackAt, speed, strafeSign = 1, nextStrafeAt;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -55,11 +59,13 @@ namespace TacticalShooter
 
         void BuildMaterials()
         {
-            playerMat = MakeMat(new Color(.12f,.42f,.34f), .25f);
             enemyMat = MakeMat(new Color(.56f,.16f,.13f), .12f);
             floorMat = MakeMat(new Color(.16f,.19f,.21f), .05f);
             wallMat = MakeMat(new Color(.25f,.29f,.31f), .18f);
             accentMat = MakeMat(new Color(.94f,.52f,.12f), .3f);
+            tracerMat = new Material(Shader.Find("Sprites/Default"));
+            rifleShotClip = CreateShotClip(105f, .095f, .65f);
+            enemyShotClip = CreateShotClip(72f, .12f, .5f);
         }
 
         Material MakeMat(Color c, float metallic)
@@ -67,6 +73,41 @@ namespace TacticalShooter
             var m = new Material(Shader.Find("Standard"));
             m.color = c; m.SetFloat("_Metallic", metallic); m.SetFloat("_Glossiness", .42f);
             return m;
+        }
+
+        AudioClip CreateShotClip(float frequency, float duration, float volume)
+        {
+            const int rate = 22050;
+            int count = Mathf.CeilToInt(rate * duration);
+            float[] samples = new float[count];
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)rate;
+                float envelope = Mathf.Exp(-t * 34f);
+                float tone = Mathf.Sin(2f * Mathf.PI * frequency * t) * .32f;
+                float noise = Random.Range(-1f, 1f) * .68f;
+                samples[i] = (tone + noise) * envelope * volume;
+            }
+            AudioClip clip = AudioClip.Create("Procedural weapon report", count, 1, rate, false);
+            clip.SetData(samples, 0);
+            return clip;
+        }
+
+        void SpawnTracer(Vector3 from, Vector3 to, Color color, float width, float duration)
+        {
+            var go = new GameObject("Bullet tracer");
+            var line = go.AddComponent<LineRenderer>();
+            line.useWorldSpace = true;
+            line.positionCount = 2;
+            line.SetPosition(0, from);
+            line.SetPosition(1, to);
+            line.startWidth = width;
+            line.endWidth = width * .12f;
+            line.material = tracerMat;
+            line.startColor = color;
+            line.endColor = new Color(color.r, color.g, color.b, .12f);
+            line.numCapVertices = 2;
+            Destroy(go, duration);
         }
 
         GameObject Cube(string name, Vector3 pos, Vector3 scale, Material mat)
@@ -133,6 +174,15 @@ namespace TacticalShooter
             barrel.transform.localRotation=Quaternion.Euler(90,0,0);
             barrel.transform.localScale=new Vector3(.035f,.25f,.035f);
             barrel.GetComponent<Renderer>().sharedMaterial=accentMat; Destroy(barrel.GetComponent<Collider>());
+            var flash = new GameObject("Muzzle flash light");
+            flash.transform.SetParent(cam.transform, false);
+            flash.transform.localPosition = new Vector3(.28f, -.2f, 1.08f);
+            muzzleLight = flash.AddComponent<Light>();
+            muzzleLight.type = LightType.Point;
+            muzzleLight.color = new Color(1f, .62f, .2f);
+            muzzleLight.range = 5f;
+            muzzleLight.intensity = 3.5f;
+            muzzleLight.enabled = false;
         }
 
         void Update()
@@ -146,6 +196,7 @@ namespace TacticalShooter
             if(Input.GetKeyDown(KeyCode.R)) BeginReload();
             if(reloading && Time.time>=reloadAt) FinishReload();
             UpdateEnemies();
+            if (muzzleLight != null && muzzleLight.enabled && Time.time >= flashUntil) muzzleLight.enabled = false;
             if(damageFlash>0) damageFlash-=Time.deltaTime;
             if(enemies.Count==0 && waveDelay<=0) waveDelay=2.5f;
             if(waveDelay>0 && (waveDelay-=Time.deltaTime)<=0){ wave++; SpawnWave(); }
@@ -161,11 +212,18 @@ namespace TacticalShooter
 
         void Move()
         {
-            float speed=Input.GetKey(KeyCode.LeftShift)?9.2f:6.1f;
+            bool sprinting = Input.GetKey(KeyCode.LeftShift);
+            float speed=sprinting?9.2f:6.1f;
             Vector3 dir=actor.right*Input.GetAxisRaw("Horizontal")+actor.forward*Input.GetAxisRaw("Vertical");
             if(dir.sqrMagnitude>1) dir.Normalize();
             controller.Move((dir*speed+Vector3.down*2.5f)*Time.deltaTime);
-            if(weapon!=null) weapon.localPosition=Vector3.Lerp(weapon.localPosition,new Vector3(.28f,-.25f,.55f)+(dir.sqrMagnitude>.1f?new Vector3(0,Mathf.Sin(Time.time*12)*.012f,0):Vector3.zero),Time.deltaTime*12);
+            if(weapon!=null)
+            {
+                Vector3 bob = dir.sqrMagnitude > .1f
+                    ? new Vector3(Mathf.Sin(Time.time * (sprinting ? 17f : 12f)) * .012f, Mathf.Abs(Mathf.Cos(Time.time * (sprinting ? 17f : 12f))) * .018f, 0)
+                    : Vector3.zero;
+                weapon.localPosition=Vector3.Lerp(weapon.localPosition,new Vector3(.28f,-.25f,.55f)+bob,Time.deltaTime*12);
+            }
         }
 
         void Fire()
@@ -173,14 +231,28 @@ namespace TacticalShooter
             if(Time.time<fireAt || reloading) return;
             if(ammo<=0){ BeginReload(); return; }
             fireAt=Time.time+FireInterval; ammo--;
-            weapon.localPosition+=new Vector3(0,0,-.055f);
+            weapon.localPosition+=new Vector3(0,0,-.075f);
+            look.y = Mathf.Clamp(look.y + .65f, -82f, 82f);
+            muzzleLight.enabled = true;
+            flashUntil = Time.time + .045f;
+            if (audioSource != null && rifleShotClip != null) audioSource.PlayOneShot(rifleShotClip, .55f);
+            lastHitHeadshot = false;
             Ray ray=cam.ViewportPointToRay(new Vector3(.5f,.5f,0));
             if(Physics.Raycast(ray,out RaycastHit hit,110))
             {
                 var target=hit.collider.GetComponentInParent<EnemyMarker>();
-                if(target!=null) DamageEnemy(target.Owner,34f);
+                if(target!=null)
+                {
+                    bool headshot = hit.collider.name == "Helmet";
+                    lastHitHeadshot = headshot;
+                    hitMarkerUntil = Time.time + .16f;
+                    if (headshot) headshots++;
+                    DamageEnemy(target.Owner, headshot ? 68f : 34f);
+                    SpawnTracer(cam.transform.position + cam.transform.forward * .35f, hit.point, headshot ? new Color(1f,.78f,.25f) : new Color(.95f,.88f,.58f), .025f, .045f);
+                }
                 else
                 {
+                    SpawnTracer(cam.transform.position + cam.transform.forward * .35f, hit.point, new Color(1f,.72f,.28f), .018f, .035f);
                     var impact=GameObject.CreatePrimitive(PrimitiveType.Sphere);
                     impact.transform.position=hit.point; impact.transform.localScale=Vector3.one*.07f;
                     impact.GetComponent<Renderer>().sharedMaterial=accentMat; Destroy(impact.GetComponent<Collider>()); Destroy(impact,1.1f);
@@ -209,7 +281,7 @@ namespace TacticalShooter
                 root.name="Hostile "+(i+1); root.transform.position=pos;
                 root.GetComponent<Renderer>().sharedMaterial=enemyMat;
                 root.GetComponent<CapsuleCollider>().height=1.8f;
-                var e=new Enemy{root=root.transform,health=100,speed=2.1f+Mathf.Min(wave*.12f,1.5f)};
+                var e=new Enemy{root=root.transform,health=100,speed=2.1f+Mathf.Min(wave*.12f,1.5f),attackAt=Time.time+Random.Range(.8f,2.2f),strafeSign=Random.value>.5f?1f:-1f,nextStrafeAt=Time.time+Random.Range(1.5f,3f)};
                 var marker=root.AddComponent<EnemyMarker>(); marker.Owner=e;
                 var head=GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 head.name="Helmet"; head.transform.SetParent(root.transform,false); head.transform.localPosition=new Vector3(0,.72f,0); head.transform.localScale=new Vector3(.72f,.62f,.72f);
@@ -218,22 +290,101 @@ namespace TacticalShooter
             }
         }
 
+        bool HasLineOfSight(Vector3 origin, Vector3 target, out RaycastHit hit)
+        {
+            Vector3 delta = target - origin;
+            float distance = delta.magnitude;
+            if (distance <= .01f) { hit = default; return false; }
+            if (!Physics.Raycast(origin, delta / distance, out hit, distance + .25f)) return false;
+            return hit.collider.GetComponentInParent<CharacterController>() == controller ||
+                   hit.collider.transform == actor || hit.collider.transform.IsChildOf(actor);
+        }
+
+        void DamagePlayer(float amount)
+        {
+            if (gameOver) return;
+            health = Mathf.Max(0, health - amount);
+            damageFlash = .22f;
+            if (health <= 0)
+            {
+                gameOver = true;
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
+        }
+
+        void EnemyShoot(Enemy e, Vector3 target)
+        {
+            Vector3 origin = e.root.position + Vector3.up * .62f;
+            Vector3 aim = (target - origin).normalized;
+            float spread = Mathf.Lerp(.095f, .025f, Mathf.Clamp01(Vector3.Distance(origin, target) / 28f));
+            Vector3 direction = (aim + e.root.right * Random.Range(-spread, spread) + Vector3.up * Random.Range(-spread, spread)).normalized;
+            Vector3 end = origin + direction * 30f;
+            if (Physics.Raycast(origin, direction, out RaycastHit hit, 30f))
+            {
+                end = hit.point;
+                if (hit.collider.GetComponentInParent<CharacterController>() == controller ||
+                    hit.collider.transform == actor || hit.collider.transform.IsChildOf(actor))
+                    DamagePlayer(Random.Range(5.5f, 9f));
+            }
+            SpawnTracer(origin, end, new Color(1f,.22f,.12f), .025f, .075f);
+            if (audioSource != null && enemyShotClip != null) audioSource.PlayOneShot(enemyShotClip, .24f);
+        }
+
         void UpdateEnemies()
         {
+            Vector3 playerTarget = actor.position + Vector3.up * .55f;
             for(int i=enemies.Count-1;i>=0;i--)
             {
-                Enemy e=enemies[i]; if(e.root==null){enemies.RemoveAt(i);continue;}
+                Enemy e=enemies[i];
+                if(e.root==null){enemies.RemoveAt(i);continue;}
                 Vector3 delta=actor.position-e.root.position; delta.y=0;
                 float d=delta.magnitude;
-                if(d>1.65f)
+                if (d < .01f) continue;
+                Vector3 toward = delta / d;
+                Vector3 desired = Vector3.zero;
+
+                if (d > 17f) desired = toward;
+                else if (d < 8f) desired = -toward * .7f;
+                else
                 {
-                    Vector3 step=delta.normalized*e.speed*Time.deltaTime;
-                    e.root.position+=step; e.root.rotation=Quaternion.Slerp(e.root.rotation,Quaternion.LookRotation(delta),Time.deltaTime*5);
+                    if (Time.time >= e.nextStrafeAt)
+                    {
+                        e.strafeSign *= -1f;
+                        e.nextStrafeAt = Time.time + Random.Range(1.4f, 2.8f);
+                    }
+                    desired = Vector3.Cross(Vector3.up, toward) * e.strafeSign;
                 }
-                else if(Time.time>=e.attackAt)
+
+                Vector3 probeOrigin = e.root.position + Vector3.up * .7f;
+                if (desired.sqrMagnitude > .01f &&
+                    Physics.SphereCast(probeOrigin, .38f, desired.normalized, out RaycastHit obstacle, 1.15f))
                 {
-                    e.attackAt=Time.time+1.05f; health-=8f; damageFlash=.18f;
-                    if(health<=0){health=0;gameOver=true;Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
+                    if (obstacle.collider.GetComponentInParent<EnemyMarker>() == null)
+                    {
+                        Vector3 sideA = Vector3.Cross(Vector3.up, toward);
+                        Vector3 sideB = -sideA;
+                        bool blockedA = Physics.Raycast(probeOrigin, sideA, 1.4f);
+                        bool blockedB = Physics.Raycast(probeOrigin, sideB, 1.4f);
+                        if (!blockedA) desired = sideA;
+                        else if (!blockedB) desired = sideB;
+                        else desired = -toward * .45f;
+                    }
+                }
+
+                if (desired.sqrMagnitude > .01f)
+                    e.root.position += desired.normalized * e.speed * Time.deltaTime;
+
+                Vector3 face = actor.position - e.root.position; face.y = 0;
+                if (face.sqrMagnitude > .01f)
+                    e.root.rotation = Quaternion.Slerp(e.root.rotation, Quaternion.LookRotation(face), Time.deltaTime * 7f);
+
+                Vector3 eye = e.root.position + Vector3.up * .62f;
+                if (d <= 28f && Time.time >= e.attackAt && HasLineOfSight(eye, playerTarget, out _))
+                {
+                    e.attackAt = Time.time + Random.Range(1.15f, 1.8f);
+                    if (d < 2.2f) DamagePlayer(11f);
+                    else EnemyShoot(e, playerTarget);
                 }
             }
         }
@@ -244,7 +395,7 @@ namespace TacticalShooter
             e.health-=amount;
             if(e.health<=0)
             {
-                Vector3 p=e.root.position; Destroy(e.root.gameObject); enemies.Remove(e); kills++;
+                Destroy(e.root.gameObject); enemies.Remove(e); kills++;
                 if(enemies.Count==0) waveDelay=2.5f;
             }
         }
@@ -252,7 +403,7 @@ namespace TacticalShooter
         void Restart()
         {
             foreach(var e in enemies) if(e.root!=null) Destroy(e.root.gameObject);
-            enemies.Clear(); health=100; ammo=MagSize; reserve=180; kills=0; wave=1; gameOver=false; waveDelay=0; SpawnWave();
+            enemies.Clear(); health=100; ammo=MagSize; reserve=180; kills=0; headshots=0; wave=1; gameOver=false; reloading=false; paused=false; waveDelay=0; damageFlash=0; SpawnWave();
             actor.position=new Vector3(0,1.2f,-25); actor.rotation=Quaternion.identity; look=Vector2.zero;
         }
 
@@ -268,11 +419,29 @@ namespace TacticalShooter
             if(damageFlash>0) GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture,ScaleMode.StretchToFill,false,0,new Color(.8f,.04f,.02f,damageFlash*1.8f),0,0);
             GUI.color=new Color(.025f,.04f,.055f,.8f); GUI.DrawTexture(new Rect(20,20,280,94),Texture2D.whiteTexture); GUI.color=Color.white;
             GUI.Label(new Rect(38,30,250,32),"TACTICAL STRIKE",title);
-            GUI.Label(new Rect(40,72,250,25),"WAVE "+wave+"     ELIMINATED "+kills,small);
+            GUI.Label(new Rect(40,72,250,25),"WAVE "+wave+"     ELIMINATED "+kills+"     HEADSHOTS "+headshots,small);
             GUI.Label(new Rect(24,Screen.height-86,300,44),"♥  "+Mathf.CeilToInt(health)+"%",title);
             GUI.Label(new Rect(Screen.width-245,Screen.height-88,220,42),reloading?"RELOADING…":ammo+"  /  "+reserve,hud);
             GUI.Label(new Rect(Screen.width-245,Screen.height-52,220,25),"ASSAULT RIFLE  •  AUTO",small);
             GUI.Label(new Rect(Screen.width/2-10,Screen.height/2-18,30,36),"+",new GUIStyle(hud){fontSize=30});
+            if (Time.time < hitMarkerUntil)
+            {
+                GUIStyle hitStyle = new GUIStyle(hud) { fontSize = 27, alignment = TextAnchor.MiddleCenter, normal = { textColor = lastHitHeadshot ? new Color(1f,.72f,.18f) : Color.white } };
+                GUI.Label(new Rect(Screen.width/2-24,Screen.height/2-34,48,48), lastHitHeadshot ? "✦" : "×", hitStyle);
+            }
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                Enemy e = enemies[i];
+                if (e.root == null || e.health >= 100) continue;
+                Vector3 screen = cam.WorldToScreenPoint(e.root.position + Vector3.up * 1.35f);
+                if (screen.z <= 0) continue;
+                float x = screen.x - 24f, y = Screen.height - screen.y;
+                GUI.color = new Color(.02f,.02f,.02f,.8f);
+                GUI.DrawTexture(new Rect(x,y,48,5),Texture2D.whiteTexture);
+                GUI.color = new Color(.85f,.16f,.12f,1f);
+                GUI.DrawTexture(new Rect(x,y,48f*Mathf.Clamp01(e.health/100f),5),Texture2D.whiteTexture);
+                GUI.color = Color.white;
+            }
             GUI.Label(new Rect(24,126,420,24),"WASD MOVE  •  MOUSE AIM  •  LMB FIRE  •  R RELOAD  •  SHIFT SPRINT",small);
             if(enemies.Count==0 && waveDelay>0) GUI.Label(new Rect(Screen.width/2-170,100,340,45),"AREA SECURED — NEXT WAVE",hud);
             if(paused || gameOver)
