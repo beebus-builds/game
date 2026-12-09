@@ -4,7 +4,7 @@ A first-person arena survival shooter built with Unity 6. This repository has be
 
 ## Gameplay
 - First-person WASD movement, mouse aiming and sprinting.
-- Three selectable weapons: assault rifle, tactical pistol and combat shotgun, each with separate magazines, reserves, fire rates and damage.
+- Three selectable weapons: assault rifle, tactical pistol and seven-pellet spread combat shotgun, each with separate magazines, reserves, fire rates and damage.
 - Animated reload sequence with magazine movement and weapon tilt.
 - Throwable fragmentation grenades with a timed fuse, bouncing, blast radius and area damage.
 - Procedurally assembled soldier models with helmets, armor, limbs and animated movement.
