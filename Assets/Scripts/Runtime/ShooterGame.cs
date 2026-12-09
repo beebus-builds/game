@@ -13,21 +13,34 @@ namespace TacticalShooter
         const float FireInterval = 0.105f;
         static ShooterGame instance;
         readonly List<Enemy> enemies = new List<Enemy>();
+        readonly List<GameObject> mapObjects = new List<GameObject>();
+        readonly List<Grenade> grenades = new List<Grenade>();
         readonly List<GameObject> pickups = new List<GameObject>();
         Camera cam;
         Transform actor;
         CharacterController controller;
         Transform weapon;
+        Transform weaponRoot;
+        Transform magazine;
         Light muzzleLight;
         Material tracerMat;
         AudioClip rifleShotClip, enemyShotClip;
-        int ammo = MagSize, reserve = 180, kills, wave = 1;
-        float health = 100, fireAt, reloadAt, damageFlash, waveDelay, flashUntil, hitMarkerUntil;
+        int[] weaponAmmo = { 30, 12, 8 };
+        int[] weaponReserve = { 180, 72, 48 };
+        int currentWeapon, grenadesRemaining = 3;
+        int kills, wave = 1;
+        int ammo { get { return weaponAmmo[currentWeapon]; } set { weaponAmmo[currentWeapon] = value; } }
+        int reserve { get { return weaponReserve[currentWeapon]; } set { weaponReserve[currentWeapon] = value; } }
+        int MagazineSize { get { return currentWeapon == 0 ? 30 : currentWeapon == 1 ? 12 : 8; } }
+        float CurrentFireInterval { get { return currentWeapon == 0 ? .105f : currentWeapon == 1 ? .24f : .72f; } }
+        float CurrentReloadDuration { get { return currentWeapon == 0 ? 1.55f : currentWeapon == 1 ? 1.25f : 1.9f; } }
+        float CurrentDamage { get { return currentWeapon == 0 ? 34f : currentWeapon == 1 ? 58f : 105f; } }
+        float health = 100, fireAt, reloadAt, reloadStartedAt, damageFlash, waveDelay, flashUntil, hitMarkerUntil, grenadeCooldown;
         bool reloading, paused, gameOver, lastHitHeadshot;
         int headshots;
         Vector2 look;
         GUIStyle title, hud, small, button;
-        Material enemyMat, heavyMat, floorMat, wallMat, accentMat, pickupMat;
+        Material enemyMat, heavyMat, floorMat, wallMat, accentMat, pickupMat, grenadeMat;
         AudioSource audioSource;
 
         public sealed class Enemy
@@ -35,6 +48,15 @@ namespace TacticalShooter
             public Transform root;
             public float health = 100, maxHealth = 100, attackAt, speed, attackDamage = 7f, strafeSign = 1, nextStrafeAt;
             public bool isHeavy;
+            public Transform leftArm, rightArm, leftLeg, rightLeg;
+            public float animationOffset;
+        }
+
+        sealed class Grenade
+        {
+            public GameObject root;
+            public Vector3 velocity;
+            public float detonateAt;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -63,6 +85,7 @@ namespace TacticalShooter
             enemyMat = MakeMat(new Color(.56f,.16f,.13f), .12f);
             heavyMat = MakeMat(new Color(.22f,.25f,.29f), .72f);
             pickupMat = MakeMat(new Color(.18f,.8f,.48f), .35f);
+            grenadeMat = MakeMat(new Color(.16f,.2f,.14f), .65f);
             floorMat = MakeMat(new Color(.16f,.19f,.21f), .05f);
             wallMat = MakeMat(new Color(.25f,.29f,.31f), .18f);
             accentMat = MakeMat(new Color(.94f,.52f,.12f), .3f);
@@ -199,10 +222,16 @@ namespace TacticalShooter
             if(Cursor.lockState!=CursorLockMode.Locked && Input.GetMouseButtonDown(0)){ Cursor.lockState=CursorLockMode.Locked; Cursor.visible=false; }
             Aim(); Move();
             if(Input.GetMouseButton(0)) Fire();
+            if (Input.GetKeyDown(KeyCode.Alpha1)) SwitchWeapon(0);
+            if (Input.GetKeyDown(KeyCode.Alpha2)) SwitchWeapon(1);
+            if (Input.GetKeyDown(KeyCode.Alpha3)) SwitchWeapon(2);
+            if (Input.GetKeyDown(KeyCode.G)) ThrowGrenade();
             if(Input.GetKeyDown(KeyCode.R)) BeginReload();
             if(reloading && Time.time>=reloadAt) FinishReload();
             UpdateEnemies();
             UpdatePickups();
+            UpdateGrenades();
+            AnimateReload();
             if (muzzleLight != null && muzzleLight.enabled && Time.time >= flashUntil) muzzleLight.enabled = false;
             if(damageFlash>0) damageFlash-=Time.deltaTime;
             if(enemies.Count==0 && waveDelay<=0) waveDelay=2.5f;
@@ -224,7 +253,7 @@ namespace TacticalShooter
             Vector3 dir=actor.right*Input.GetAxisRaw("Horizontal")+actor.forward*Input.GetAxisRaw("Vertical");
             if(dir.sqrMagnitude>1) dir.Normalize();
             controller.Move((dir*speed+Vector3.down*2.5f)*Time.deltaTime);
-            if(weapon!=null)
+            if(weapon!=null && !reloading)
             {
                 Vector3 bob = dir.sqrMagnitude > .1f
                     ? new Vector3(Mathf.Sin(Time.time * (sprinting ? 17f : 12f)) * .012f, Mathf.Abs(Mathf.Cos(Time.time * (sprinting ? 17f : 12f))) * .018f, 0)
@@ -237,7 +266,7 @@ namespace TacticalShooter
         {
             if(Time.time<fireAt || reloading) return;
             if(ammo<=0){ BeginReload(); return; }
-            fireAt=Time.time+FireInterval; ammo--;
+            fireAt=Time.time+CurrentFireInterval; ammo--;
             weapon.localPosition+=new Vector3(0,0,-.075f);
             look.y = Mathf.Clamp(look.y + .65f, -82f, 82f);
             muzzleLight.enabled = true;
@@ -254,7 +283,7 @@ namespace TacticalShooter
                     lastHitHeadshot = headshot;
                     hitMarkerUntil = Time.time + .16f;
                     if (headshot) headshots++;
-                    DamageEnemy(target.Owner, headshot ? 68f : 34f);
+                    DamageEnemy(target.Owner, headshot ? CurrentDamage * 2f : CurrentDamage);
                     SpawnTracer(cam.transform.position + cam.transform.forward * .35f, hit.point, headshot ? new Color(1f,.78f,.25f) : new Color(.95f,.88f,.58f), .025f, .045f);
                 }
                 else
@@ -269,12 +298,13 @@ namespace TacticalShooter
 
         void BeginReload()
         {
-            if(reloading || ammo==MagSize || reserve<=0) return;
-            reloading=true; reloadAt=Time.time+1.55f;
+            if(reloading || ammo==MagazineSize || reserve<=0) return;
+            reloading=true; reloadStartedAt=Time.time; reloadAt=Time.time+CurrentReloadDuration;
         }
         void FinishReload()
         {
-            int n=Mathf.Min(MagSize-ammo,reserve); ammo+=n; reserve-=n; reloading=false;
+            int n=Mathf.Min(MagazineSize-ammo,reserve); ammo+=n; reserve-=n; reloading=false;
+            if (magazine != null) magazine.localPosition = new Vector3(0,-.105f,0);
         }
 
         void SpawnWave()
@@ -410,6 +440,7 @@ namespace TacticalShooter
                 if (face.sqrMagnitude > .01f)
                     e.root.rotation = Quaternion.Slerp(e.root.rotation, Quaternion.LookRotation(face), Time.deltaTime * 7f);
 
+                AnimateEnemy(e);
                 Vector3 eye = e.root.position + Vector3.up * .62f;
                 if (d <= 28f && Time.time >= e.attackAt && HasLineOfSight(eye, playerTarget, out _))
                 {
@@ -466,7 +497,7 @@ namespace TacticalShooter
             foreach(var e in enemies) if(e.root!=null) Destroy(e.root.gameObject);
             foreach(var pickup in pickups) if(pickup!=null) Destroy(pickup);
             pickups.Clear();
-            enemies.Clear(); health=100; ammo=MagSize; reserve=180; kills=0; headshots=0; wave=1; gameOver=false; reloading=false; paused=false; waveDelay=0; damageFlash=0; SpawnWave();
+            enemies.Clear(); health=100; weaponAmmo=new int[]{30,12,8}; weaponReserve=new int[]{180,72,48}; currentWeapon=0; grenadesRemaining=3; kills=0; headshots=0; wave=1; gameOver=false; reloading=false; paused=false; waveDelay=0; damageFlash=0; BuildWeaponModel(); SpawnWave();
             actor.position=new Vector3(0,1.2f,-25); actor.rotation=Quaternion.identity; look=Vector2.zero;
         }
 
