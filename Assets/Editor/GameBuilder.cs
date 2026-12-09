@@ -7,7 +7,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-namespace FormulaRacer.EditorTools
+namespace TacticalStrike.EditorTools
 {
     /// <summary>Creates the playable scene and produces all platform builds.</summary>
     public static class GameBuilder
@@ -17,50 +17,50 @@ namespace FormulaRacer.EditorTools
         private const string CompanyName = "Apex Studio";
         private const string AndroidId = "com.apexstudio.tacticalstrike";
 
-        [MenuItem("Formula Racer/Rebuild Scene")]
+        [MenuItem("Tactical Strike/Rebuild Scene")]
         public static void RebuildScene()
         {
             CreateScene();
             Debug.Log("Scene written to " + ScenePath);
         }
 
-        [MenuItem("Formula Racer/Build All Platforms")]
+        [MenuItem("Tactical Strike/Build All Platforms")]
         public static void BuildAll()
         {
             ConfigureProject();
             CreateScene();
-            BuildDesktop(BuildTarget.StandaloneWindows64, "Builds/Windows/FormulaRacer.exe");
-            BuildDesktop(BuildTarget.StandaloneLinux64, "Builds/Linux/FormulaRacer.x86_64");
-            BuildDesktop(BuildTarget.StandaloneOSX, "Builds/macOS/FormulaRacer.app");
+            BuildDesktop(BuildTarget.StandaloneWindows64, "Builds/Windows/TacticalStrike.exe");
+            BuildDesktop(BuildTarget.StandaloneLinux64, "Builds/Linux/TacticalStrike.x86_64");
+            BuildDesktop(BuildTarget.StandaloneOSX, "Builds/macOS/TacticalStrike.app");
             BuildAndroid();
             Debug.Log("ALL BUILDS COMPLETE");
         }
 
-        [MenuItem("Formula Racer/Build Windows")]
+        [MenuItem("Tactical Strike/Build Windows")]
         public static void BuildWindows()
         {
             ConfigureProject();
             CreateScene();
-            BuildDesktop(BuildTarget.StandaloneWindows64, "Builds/Windows/FormulaRacer.exe");
+            BuildDesktop(BuildTarget.StandaloneWindows64, "Builds/Windows/TacticalStrike.exe");
         }
 
-        [MenuItem("Formula Racer/Build Linux")]
+        [MenuItem("Tactical Strike/Build Linux")]
         public static void BuildLinux()
         {
             ConfigureProject();
             CreateScene();
-            BuildDesktop(BuildTarget.StandaloneLinux64, "Builds/Linux/FormulaRacer.x86_64");
+            BuildDesktop(BuildTarget.StandaloneLinux64, "Builds/Linux/TacticalStrike.x86_64");
         }
 
-        [MenuItem("Formula Racer/Build macOS")]
+        [MenuItem("Tactical Strike/Build macOS")]
         public static void BuildMac()
         {
             ConfigureProject();
             CreateScene();
-            BuildDesktop(BuildTarget.StandaloneOSX, "Builds/macOS/FormulaRacer.app");
+            BuildDesktop(BuildTarget.StandaloneOSX, "Builds/macOS/TacticalStrike.app");
         }
 
-        [MenuItem("Formula Racer/Build Android APK")]
+        [MenuItem("Tactical Strike/Build Android APK")]
         public static void BuildAndroid()
         {
             ConfigureProject();
@@ -84,7 +84,7 @@ namespace FormulaRacer.EditorTools
             PlayerSettings.Android.forceInternetPermission = false;
             PlayerSettings.Android.forceSDCardPermission = false;
 
-            Build("Builds/Android/FormulaRacer.apk", BuildTarget.Android, BuildTargetGroup.Android);
+            Build("Builds/Android/TacticalStrike.apk", BuildTarget.Android, BuildTargetGroup.Android);
         }
 
         private static void ConfigureProject()
