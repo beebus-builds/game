@@ -48,6 +48,8 @@ namespace TacticalShooter
             public Transform root;
             public float health = 100, maxHealth = 100, attackAt, speed, attackDamage = 7f, strafeSign = 1, nextStrafeAt;
             public bool isHeavy;
+            public int combatRole;
+            public float animationOffset;
             public Transform leftArm, rightArm, leftLeg, rightLeg;
             public float animationOffset;
         }
@@ -190,19 +192,7 @@ namespace TacticalShooter
             cam.transform.SetParent(p.transform); cam.transform.localPosition=new Vector3(0,.62f,0);
             cam.fieldOfView=82; cam.nearClipPlane=.04f; cam.farClipPlane=180;
             cam.gameObject.AddComponent<AudioListener>();
-            var gun=GameObject.CreatePrimitive(PrimitiveType.Cube);
-            gun.name="Rifle receiver"; gun.transform.SetParent(cam.transform,false);
-            gun.transform.localPosition=new Vector3(.28f,-.25f,.55f);
-            gun.transform.localRotation=Quaternion.Euler(0,0,-2);
-            gun.transform.localScale=new Vector3(.16f,.17f,.62f);
-            gun.GetComponent<Renderer>().sharedMaterial=wallMat;
-            Destroy(gun.GetComponent<Collider>()); weapon=gun.transform;
-            var barrel=GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            barrel.name="Rifle barrel"; barrel.transform.SetParent(cam.transform,false);
-            barrel.transform.localPosition=new Vector3(.28f,-.2f,.91f);
-            barrel.transform.localRotation=Quaternion.Euler(90,0,0);
-            barrel.transform.localScale=new Vector3(.035f,.25f,.035f);
-            barrel.GetComponent<Renderer>().sharedMaterial=accentMat; Destroy(barrel.GetComponent<Collider>());
+            BuildWeaponModel();
             var flash = new GameObject("Muzzle flash light");
             flash.transform.SetParent(cam.transform, false);
             flash.transform.localPosition = new Vector3(.28f, -.2f, 1.08f);
@@ -212,6 +202,71 @@ namespace TacticalShooter
             muzzleLight.range = 5f;
             muzzleLight.intensity = 3.5f;
             muzzleLight.enabled = false;
+        }
+
+        GameObject WeaponPart(string name, PrimitiveType shape, Transform parent, Vector3 position, Vector3 scale, Material material)
+        {
+            GameObject part = GameObject.CreatePrimitive(shape);
+            part.name = name;
+            part.transform.SetParent(parent, false);
+            part.transform.localPosition = position;
+            part.transform.localScale = scale;
+            part.GetComponent<Renderer>().sharedMaterial = material;
+            Collider collider = part.GetComponent<Collider>();
+            if (collider != null) Destroy(collider);
+            return part;
+        }
+
+        void BuildWeaponModel()
+        {
+            if (weaponRoot != null) Destroy(weaponRoot.gameObject);
+            weaponRoot = new GameObject("Equipped weapon").transform;
+            weaponRoot.SetParent(cam.transform, false);
+            weaponRoot.localPosition = new Vector3(.28f, -.25f, .55f);
+            weaponRoot.localRotation = Quaternion.Euler(0, 0, -2);
+            weapon = weaponRoot;
+            float bodyWidth = currentWeapon == 1 ? .12f : currentWeapon == 2 ? .2f : .16f;
+            float bodyLength = currentWeapon == 1 ? .34f : currentWeapon == 2 ? .48f : .62f;
+            WeaponPart("Weapon receiver", PrimitiveType.Cube, weaponRoot, new Vector3(0,0,0), new Vector3(bodyWidth,.16f,bodyLength), wallMat);
+            WeaponPart("Weapon grip", PrimitiveType.Cube, weaponRoot, new Vector3(0,-.14f,-.13f), new Vector3(.09f,.2f,.12f), heavyMat);
+            WeaponPart("Weapon stock", PrimitiveType.Cube, weaponRoot, new Vector3(0,-.015f,-.34f), new Vector3(.13f,.13f,.22f), accentMat);
+            if (currentWeapon == 1)
+            {
+                WeaponPart("Pistol slide", PrimitiveType.Cube, weaponRoot, new Vector3(0,.085f,.06f), new Vector3(.105f,.045f,.29f), heavyMat);
+                WeaponPart("Pistol barrel", PrimitiveType.Cylinder, weaponRoot, new Vector3(0,.015f,.235f), new Vector3(.025f,.105f,.025f), accentMat).transform.localRotation = Quaternion.Euler(90,0,0);
+            }
+            else if (currentWeapon == 2)
+            {
+                for (int i=-1;i<=1;i+=2)
+                    WeaponPart("Shotgun barrel", PrimitiveType.Cylinder, weaponRoot, new Vector3(i*.055f,.015f,.39f), new Vector3(.035f,.24f,.035f), accentMat).transform.localRotation = Quaternion.Euler(90,0,0);
+                WeaponPart("Shotgun pump", PrimitiveType.Cube, weaponRoot, new Vector3(0,-.085f,.19f), new Vector3(.18f,.08f,.2f), pickupMat);
+            }
+            else
+            {
+                WeaponPart("Rifle barrel", PrimitiveType.Cylinder, weaponRoot, new Vector3(0,.015f,.42f), new Vector3(.035f,.25f,.035f), accentMat).transform.localRotation = Quaternion.Euler(90,0,0);
+                WeaponPart("Rifle sight", PrimitiveType.Cube, weaponRoot, new Vector3(0,.115f,.08f), new Vector3(.055f,.06f,.12f), pickupMat);
+            }
+            magazine = WeaponPart("Detachable magazine", PrimitiveType.Cube, weaponRoot, new Vector3(0,-.105f,-.08f), currentWeapon==2 ? new Vector3(.12f,.2f,.12f) : new Vector3(.09f,.19f,.11f), heavyMat).transform;
+        }
+
+        void SwitchWeapon(int index)
+        {
+            if (index < 0 || index > 2 || index == currentWeapon || reloading) return;
+            currentWeapon = index;
+            BuildWeaponModel();
+            fireAt = Time.time + .2f;
+        }
+
+        void AnimateReload()
+        {
+            if (!reloading || weaponRoot == null || magazine == null) return;
+            float t = Mathf.Clamp01((Time.time - reloadStartedAt) / CurrentReloadDuration);
+            float drop = Mathf.Sin(Mathf.Clamp01(t / .38f) * Mathf.PI * .5f);
+            magazine.localPosition = Vector3.Lerp(new Vector3(0,-.105f,-.08f), new Vector3(0,-.38f,-.08f), drop);
+            magazine.gameObject.SetActive(t < .38f || t > .78f);
+            if (t > .78f)
+                magazine.localPosition = Vector3.Lerp(new Vector3(0,-.38f,-.08f), new Vector3(0,-.105f,-.08f), (t-.78f)/.22f);
+            weaponRoot.localRotation = Quaternion.Slerp(Quaternion.Euler(0,0,-2), Quaternion.Euler(18,-8,-18), Mathf.Sin(t*Mathf.PI));
         }
 
         void Update()
@@ -304,7 +359,8 @@ namespace TacticalShooter
         void FinishReload()
         {
             int n=Mathf.Min(MagazineSize-ammo,reserve); ammo+=n; reserve-=n; reloading=false;
-            if (magazine != null) magazine.localPosition = new Vector3(0,-.105f,0);
+            if (magazine != null) { magazine.gameObject.SetActive(true); magazine.localPosition = new Vector3(0,-.105f,-.08f); }
+            if (weaponRoot != null) weaponRoot.localRotation = Quaternion.Euler(0,0,-2);
         }
 
         void SpawnWave()
@@ -318,6 +374,7 @@ namespace TacticalShooter
                 root.name="Hostile "+(i+1); root.transform.position=pos;
                 root.GetComponent<Renderer>().sharedMaterial=enemyMat;
                 root.GetComponent<CapsuleCollider>().height=1.8f;
+                root.GetComponent<Renderer>().enabled=false;
                 bool heavy = wave >= 2 && Random.value < Mathf.Min(.16f + wave * .018f, .38f);
                 var e=new Enemy
                 {
@@ -327,6 +384,8 @@ namespace TacticalShooter
                     speed=heavy ? 1.45f : 2.1f+Mathf.Min(wave*.12f,1.5f),
                     attackDamage=heavy ? 11f : 7f,
                     isHeavy=heavy,
+                    combatRole=i%3,
+                    animationOffset=Random.Range(0f,6.28f),
                     attackAt=Time.time+Random.Range(.8f,2.2f),
                     strafeSign=Random.value>.5f?1f:-1f,
                     nextStrafeAt=Time.time+Random.Range(1.5f,3f)
@@ -335,20 +394,117 @@ namespace TacticalShooter
                 {
                     root.transform.localScale = new Vector3(1.13f,1.08f,1.13f);
                     root.GetComponent<Renderer>().sharedMaterial = heavyMat;
-                    var armor = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    armor.name = "Heavy armor";
-                    armor.transform.SetParent(root.transform,false);
-                    armor.transform.localPosition = new Vector3(0,.08f,.36f);
-                    armor.transform.localScale = new Vector3(.82f,.58f,.18f);
-                    armor.GetComponent<Renderer>().sharedMaterial = wallMat;
-                    Destroy(armor.GetComponent<Collider>());
+                    // Heavy armor is added to the procedural torso below.
                 }
                 var marker=root.AddComponent<EnemyMarker>(); marker.Owner=e;
-                var head=GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                head.name="Helmet"; head.transform.SetParent(root.transform,false); head.transform.localPosition=new Vector3(0,.72f,0); head.transform.localScale=new Vector3(.72f,.62f,.72f);
-                head.GetComponent<Renderer>().sharedMaterial=wallMat; Destroy(head.GetComponent<Collider>());
+                BuildEnemyModel(e);
+
                 enemies.Add(e);
             }
+        }
+
+        void BuildEnemyModel(Enemy e)
+        {
+            Transform root = e.root;
+            Material armorMat = e.isHeavy ? heavyMat : enemyMat;
+            WeaponPart("Combat torso", PrimitiveType.Cube, root, new Vector3(0,.08f,0), e.isHeavy ? new Vector3(.82f,.68f,.42f) : new Vector3(.62f,.62f,.34f), armorMat);
+            WeaponPart("Chest plate", PrimitiveType.Cube, root, new Vector3(0,.12f,.19f), new Vector3(.48f,.34f,.055f), wallMat);
+            WeaponPart("Utility belt", PrimitiveType.Cube, root, new Vector3(0,-.22f,0), new Vector3(.58f,.12f,.36f), accentMat);
+            e.leftArm = WeaponPart("Left arm", PrimitiveType.Capsule, root, new Vector3(-.39f,-.02f,.02f), new Vector3(.19f,.48f,.19f), armorMat).transform;
+            e.rightArm = WeaponPart("Right arm", PrimitiveType.Capsule, root, new Vector3(.39f,-.02f,.02f), new Vector3(.19f,.48f,.19f), armorMat).transform;
+            e.leftLeg = WeaponPart("Left leg", PrimitiveType.Capsule, root, new Vector3(-.17f,-.57f,0), new Vector3(.23f,.58f,.23f), heavyMat).transform;
+            e.rightLeg = WeaponPart("Right leg", PrimitiveType.Capsule, root, new Vector3(.17f,-.57f,0), new Vector3(.23f,.58f,.23f), heavyMat).transform;
+            WeaponPart("Left boot", PrimitiveType.Cube, root, new Vector3(-.17f,-.88f,.07f), new Vector3(.25f,.13f,.38f), wallMat);
+            WeaponPart("Right boot", PrimitiveType.Cube, root, new Vector3(.17f,-.88f,.07f), new Vector3(.25f,.13f,.38f), wallMat);
+            var helmet = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            helmet.name = "Helmet";
+            helmet.transform.SetParent(root,false);
+            helmet.transform.localPosition = new Vector3(0,.72f,0);
+            helmet.transform.localScale = new Vector3(.72f,.62f,.72f);
+            helmet.GetComponent<Renderer>().sharedMaterial = wallMat;
+            helmet.GetComponent<SphereCollider>().radius = .5f;
+            WeaponPart("Helmet visor", PrimitiveType.Cube, root, new Vector3(0,.75f,.22f), new Vector3(.42f,.13f,.08f), accentMat);
+            if (e.isHeavy)
+            {
+                WeaponPart("Heavy shoulder armor", PrimitiveType.Cube, root, new Vector3(0,.37f,0), new Vector3(.94f,.2f,.46f), heavyMat);
+                WeaponPart("Heavy chest shield", PrimitiveType.Cube, root, new Vector3(0,.06f,.24f), new Vector3(.66f,.48f,.08f), wallMat);
+            }
+        }
+
+        void AnimateEnemy(Enemy e)
+        {
+            if (e.leftArm == null) return;
+            float phase = Time.time * (e.isHeavy ? 5f : 8f) + e.animationOffset;
+            float stride = Mathf.Sin(phase) * .45f;
+            e.leftLeg.localRotation = Quaternion.Euler(stride * 55f,0,0);
+            e.rightLeg.localRotation = Quaternion.Euler(-stride * 55f,0,0);
+            e.leftArm.localRotation = Quaternion.Euler(-stride * 38f,0,-8f);
+            e.rightArm.localRotation = Quaternion.Euler(stride * 38f,0,8f);
+        }
+
+        void ThrowGrenade()
+        {
+            if (grenadesRemaining <= 0 || Time.time < grenadeCooldown) return;
+            grenadesRemaining--;
+            grenadeCooldown = Time.time + .65f;
+            GameObject body = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            body.name = "Thrown fragmentation grenade";
+            body.transform.position = cam.transform.position + cam.transform.forward * .65f - cam.transform.right * .12f;
+            body.transform.localScale = Vector3.one * .22f;
+            body.GetComponent<Renderer>().sharedMaterial = grenadeMat;
+            body.GetComponent<SphereCollider>().radius = .5f;
+            grenades.Add(new Grenade { root=body, velocity=cam.transform.forward*12f+Vector3.up*5.5f, detonateAt=Time.time+2.35f });
+        }
+
+        void UpdateGrenades()
+        {
+            for (int i=grenades.Count-1;i>=0;i--)
+            {
+                Grenade grenade=grenades[i];
+                if (grenade.root == null) { grenades.RemoveAt(i); continue; }
+                Vector3 old=grenade.root.transform.position;
+                grenade.velocity += Vector3.down*9.81f*Time.deltaTime;
+                Vector3 step=grenade.velocity*Time.deltaTime;
+                if (step.sqrMagnitude > .000001f && Physics.Raycast(old,step.normalized,out RaycastHit hit,step.magnitude))
+                {
+                    grenade.root.transform.position=hit.point+hit.normal*.08f;
+                    grenade.velocity=Vector3.Reflect(grenade.velocity,hit.normal)*.42f;
+                }
+                else grenade.root.transform.position=old+step;
+                grenade.root.transform.Rotate(260f*Time.deltaTime,190f*Time.deltaTime,120f*Time.deltaTime);
+                if (Time.time >= grenade.detonateAt)
+                {
+                    Vector3 blast=grenade.root.transform.position;
+                    Destroy(grenade.root);
+                    ExplodeGrenade(blast);
+                    grenades.RemoveAt(i);
+                }
+            }
+        }
+
+        void ExplodeGrenade(Vector3 position)
+        {
+            const float radius=6.5f;
+            for(int i=enemies.Count-1;i>=0;i--)
+            {
+                Enemy e=enemies[i];
+                if(e.root==null)continue;
+                float distance=Vector3.Distance(position,e.root.position);
+                if(distance<radius) DamageEnemy(e,160f*(1f-distance/radius));
+            }
+            float playerDistance=Vector3.Distance(position,actor.position);
+            if(playerDistance<radius) DamagePlayer(45f*(1f-playerDistance/radius));
+            GameObject blast=GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            blast.name="Grenade blast";
+            blast.transform.position=position;
+            blast.transform.localScale=Vector3.one*.5f;
+            blast.GetComponent<Renderer>().sharedMaterial=accentMat;
+            Destroy(blast.GetComponent<Collider>());
+            Light light=blast.AddComponent<Light>();
+            light.color=new Color(1f,.38f,.08f);
+            light.range=12f;
+            light.intensity=5f;
+            Destroy(blast, .28f);
         }
 
         bool HasLineOfSight(Vector3 origin, Vector3 target, out RaycastHit hit)
@@ -405,7 +561,18 @@ namespace TacticalShooter
                 Vector3 toward = delta / d;
                 Vector3 desired = Vector3.zero;
 
-                if (d > 17f) desired = toward;
+                if (e.combatRole == 0)
+                {
+                    Vector3 flank = Vector3.Cross(Vector3.up,toward) * e.strafeSign;
+                    desired = d > 5.5f ? (toward + flank*.48f) : flank;
+                }
+                else if (e.combatRole == 1)
+                {
+                    if (d > 19f) desired = toward;
+                    else if (d < 11f) desired = -toward;
+                    else desired = Vector3.Cross(Vector3.up,toward) * e.strafeSign;
+                }
+                else if (d > 17f) desired = toward;
                 else if (d < 8f) desired = -toward * .7f;
                 else
                 {
@@ -444,7 +611,8 @@ namespace TacticalShooter
                 Vector3 eye = e.root.position + Vector3.up * .62f;
                 if (d <= 28f && Time.time >= e.attackAt && HasLineOfSight(eye, playerTarget, out _))
                 {
-                    e.attackAt = Time.time + (e.isHeavy ? Random.Range(1.6f,2.15f) : Random.Range(1.15f,1.8f));
+                    float roleDelay = e.combatRole == 1 ? Random.Range(1.8f,2.5f) : e.combatRole == 0 ? Random.Range(1.25f,1.7f) : Random.Range(1.45f,2f);
+                    e.attackAt = Time.time + (e.isHeavy ? roleDelay*1.2f : roleDelay);
                     if (d < 2.2f) DamagePlayer(e.attackDamage + 4f);
                     else EnemyShoot(e, playerTarget);
                 }
@@ -516,7 +684,10 @@ namespace TacticalShooter
             GUI.Label(new Rect(40,72,250,25),"WAVE "+wave+"     ELIMINATED "+kills+"     HEADSHOTS "+headshots,small);
             GUI.Label(new Rect(24,Screen.height-86,300,44),"♥  "+Mathf.CeilToInt(health)+"%",title);
             GUI.Label(new Rect(Screen.width-245,Screen.height-88,220,42),reloading?"RELOADING…":ammo+"  /  "+reserve,hud);
-            GUI.Label(new Rect(Screen.width-245,Screen.height-52,220,25),"ASSAULT RIFLE  •  AUTO",small);
+            string[] weaponNames = { "ASSAULT RIFLE", "TACTICAL PISTOL", "COMBAT SHOTGUN" };
+            GUI.Label(new Rect(Screen.width-245,Screen.height-52,220,25),weaponNames[currentWeapon]+"  •  "+(currentWeapon==2?"PUMP":"SEMI / AUTO"),small);
+            GUI.Label(new Rect(Screen.width-245,Screen.height-112,220,22),"GRENADES  "+grenadesRemaining+"  [G]",small);
+            GUI.Label(new Rect(Screen.width-245,Screen.height-135,220,22),"WEAPON  [1] [2] [3]",small);
             GUI.Label(new Rect(Screen.width/2-10,Screen.height/2-18,30,36),"+",new GUIStyle(hud){fontSize=30});
             if (Time.time < hitMarkerUntil)
             {
@@ -536,7 +707,8 @@ namespace TacticalShooter
                 GUI.DrawTexture(new Rect(x,y,48f*Mathf.Clamp01(e.health/e.maxHealth),5),Texture2D.whiteTexture);
                 GUI.color = Color.white;
             }
-            GUI.Label(new Rect(24,126,460,24),"WASD MOVE  •  MOUSE AIM  •  LMB FIRE  •  R RELOAD  •  SHIFT SPRINT",small);
+            GUI.Label(new Rect(24,126,520,24),"WASD MOVE  •  MOUSE AIM  •  LMB FIRE  •  R RELOAD  •  SHIFT SPRINT",small);
+            GUI.Label(new Rect(24,170,500,22),"1 RIFLE  •  2 PISTOL  •  3 SHOTGUN  •  G THROW GRENADE",small);
             GUI.Label(new Rect(24,148,360,22),"GREEN SUPPLY CRATES RESTORE HEALTH + AMMO",small);
             if(enemies.Count==0 && waveDelay>0) GUI.Label(new Rect(Screen.width/2-170,100,340,45),"AREA SECURED — NEXT WAVE",hud);
             if(paused || gameOver)
