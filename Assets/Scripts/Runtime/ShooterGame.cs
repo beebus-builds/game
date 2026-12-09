@@ -9,8 +9,6 @@ namespace TacticalShooter
     /// </summary>
     public sealed class ShooterGame : MonoBehaviour
     {
-        const int MagSize = 30;
-        const float FireInterval = 0.105f;
         static ShooterGame instance;
         readonly List<Enemy> enemies = new List<Enemy>();
         readonly List<GameObject> mapObjects = new List<GameObject>();
@@ -372,7 +370,10 @@ namespace TacticalShooter
                 var root=GameObject.CreatePrimitive(PrimitiveType.Capsule);
                 root.name="Hostile "+(i+1); root.transform.position=pos;
                 root.GetComponent<Renderer>().sharedMaterial=enemyMat;
-                root.GetComponent<CapsuleCollider>().height=1.8f;
+                Destroy(root.GetComponent<CapsuleCollider>());
+                BoxCollider bodyCollider = root.AddComponent<BoxCollider>();
+                bodyCollider.center = new Vector3(0,.08f,0);
+                bodyCollider.size = new Vector3(.72f,.9f,.42f);
                 root.GetComponent<Renderer>().enabled=false;
                 bool heavy = wave >= 2 && Random.value < Mathf.Min(.16f + wave * .018f, .38f);
                 var e=new Enemy
@@ -563,7 +564,7 @@ namespace TacticalShooter
                 if (e.combatRole == 0)
                 {
                     Vector3 flank = Vector3.Cross(Vector3.up,toward) * e.strafeSign;
-                    desired = d > 5.5f ? (toward + flank*.48f) : flank;
+                    desired = d > 5.5f ? (toward + flank*.48f) : (toward*.35f + flank*.65f);
                 }
                 else if (e.combatRole == 1)
                 {
@@ -663,6 +664,8 @@ namespace TacticalShooter
         {
             foreach(var e in enemies) if(e.root!=null) Destroy(e.root.gameObject);
             foreach(var pickup in pickups) if(pickup!=null) Destroy(pickup);
+            foreach(var grenade in grenades) if(grenade.root!=null) Destroy(grenade.root);
+            grenades.Clear();
             pickups.Clear();
             enemies.Clear(); health=100; weaponAmmo=new int[]{30,12,8}; weaponReserve=new int[]{180,72,48}; currentWeapon=0; grenadesRemaining=3; kills=0; headshots=0; wave=1; gameOver=false; reloading=false; paused=false; waveDelay=0; damageFlash=0; BuildWeaponModel(); SpawnWave();
             actor.position=new Vector3(0,1.2f,-25); actor.rotation=Quaternion.identity; look=Vector2.zero;
