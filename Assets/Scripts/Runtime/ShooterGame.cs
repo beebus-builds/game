@@ -38,7 +38,7 @@ namespace TacticalShooter
         int headshots;
         Vector2 look;
         GUIStyle title, hud, small, button;
-        Material enemyMat, heavyMat, floorMat, wallMat, accentMat, pickupMat, grenadeMat;
+        Material enemyMat, heavyMat, floorMat, wallMat, accentMat, pickupMat, grenadeMat, detailMat, darkMat, hazardMat, emissiveMat;
         AudioSource audioSource;
 
         public sealed class Enemy
@@ -81,13 +81,19 @@ namespace TacticalShooter
 
         void BuildMaterials()
         {
-            enemyMat = MakeMat(new Color(.56f,.16f,.13f), .12f);
-            heavyMat = MakeMat(new Color(.22f,.25f,.29f), .72f);
-            pickupMat = MakeMat(new Color(.18f,.8f,.48f), .35f);
-            grenadeMat = MakeMat(new Color(.16f,.2f,.14f), .65f);
-            floorMat = MakeMat(new Color(.16f,.19f,.21f), .05f);
-            wallMat = MakeMat(new Color(.25f,.29f,.31f), .18f);
-            accentMat = MakeMat(new Color(.94f,.52f,.12f), .3f);
+            enemyMat = MakeMat(new Color(.42f,.105f,.075f), .18f);
+            heavyMat = MakeMat(new Color(.12f,.15f,.18f), .78f);
+            pickupMat = MakeMat(new Color(.12f,.72f,.38f), .3f);
+            grenadeMat = MakeMat(new Color(.105f,.14f,.09f), .72f);
+            floorMat = MakeMat(new Color(.19f,.205f,.20f), .12f);
+            wallMat = MakeMat(new Color(.27f,.30f,.31f), .28f);
+            accentMat = MakeMat(new Color(.92f,.39f,.075f), .42f);
+            detailMat = MakeMat(new Color(.38f,.40f,.38f), .55f);
+            darkMat = MakeMat(new Color(.055f,.07f,.075f), .68f);
+            hazardMat = MakeMat(new Color(.95f,.57f,.08f), .28f);
+            emissiveMat = MakeMat(new Color(.18f,.52f,.72f), .35f);
+            emissiveMat.EnableKeyword("_EMISSION");
+            emissiveMat.SetColor("_EmissionColor", new Color(.08f,.35f,.65f)*1.6f);
             Shader tracerShader = Shader.Find("Sprites/Default");
             if (tracerShader == null) tracerShader = Shader.Find("Unlit/Color");
             if (tracerShader == null) tracerShader = Shader.Find("Standard");
@@ -98,8 +104,14 @@ namespace TacticalShooter
 
         Material MakeMat(Color c, float metallic)
         {
-            var m = new Material(Shader.Find("Standard"));
-            m.color = c; m.SetFloat("_Metallic", metallic); m.SetFloat("_Glossiness", .42f);
+            Shader shader = Shader.Find("Standard");
+            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null) shader = Shader.Find("Unlit/Color");
+            var m = new Material(shader);
+            m.color = c;
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metallic);
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", .34f);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", .34f);
             return m;
         }
 
@@ -145,39 +157,130 @@ namespace TacticalShooter
             g.GetComponent<Renderer>().sharedMaterial=mat; mapObjects.Add(g); return g;
         }
 
+        GameObject VisualCube(string name, Vector3 pos, Vector3 scale, Material mat)
+        {
+            var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            g.name = name; g.transform.position = pos; g.transform.localScale = scale;
+            g.GetComponent<Renderer>().sharedMaterial = mat;
+            var col = g.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+            mapObjects.Add(g);
+            return g;
+        }
+
         void BuildArena()
         {
-            RenderSettings.ambientLight = new Color(.43f,.46f,.5f);
-            RenderSettings.fog = true; RenderSettings.fogColor = new Color(.12f,.16f,.19f);
-            RenderSettings.fogDensity = .008f;
-            var sun = new GameObject("Arena key light").AddComponent<Light>();
-            sun.type=LightType.Directional; sun.intensity=1.25f; sun.transform.rotation=Quaternion.Euler(48,-32,0);
-            Cube("Arena floor",new Vector3(0,-.6f,0),new Vector3(64,1,64),floorMat);
-            // Perimeter and staggered cover lanes create readable combat sightlines.
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(.34f,.39f,.44f);
+            RenderSettings.ambientEquatorColor = new Color(.20f,.23f,.24f);
+            RenderSettings.ambientGroundColor = new Color(.075f,.085f,.08f);
+            RenderSettings.ambientIntensity = 1.05f;
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogColor = new Color(.30f,.34f,.35f);
+            RenderSettings.fogDensity = .0038f;
+            RenderSettings.reflectionIntensity = .72f;
+            var sun = new GameObject("Overcast directional sunlight").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 1.05f;
+            sun.color = new Color(1f,.91f,.78f);
+            sun.shadows = LightShadows.Soft;
+            sun.shadowStrength = .78f;
+            sun.transform.rotation = Quaternion.Euler(38,-28,0);
+
+            Cube("Arena foundation",new Vector3(0,-.6f,0),new Vector3(64,1,64),floorMat);
+            // Concrete panel seams and painted tactical lane markings.
+            for (int i=-3;i<=3;i++)
+            {
+                VisualCube("Concrete expansion seam X "+i,new Vector3(i*8,-.087f,0),new Vector3(.045f,.012f,62),darkMat);
+                VisualCube("Concrete expansion seam Z "+i,new Vector3(0,-.086f,i*8),new Vector3(62,.012f,.045f),darkMat);
+                VisualCube("Tactical lane stripe "+i,new Vector3(i*8,-.072f,0),new Vector3(.075f,.018f,47),hazardMat);
+            }
+            // Perimeter walls receive layered footing, coping and structural ribs.
             Cube("North perimeter",new Vector3(0,3,31),new Vector3(64,7,1),wallMat);
             Cube("South perimeter",new Vector3(0,3,-31),new Vector3(64,7,1),wallMat);
             Cube("East perimeter",new Vector3(31,3,0),new Vector3(1,7,64),wallMat);
             Cube("West perimeter",new Vector3(-31,3,0),new Vector3(1,7,64),wallMat);
+            VisualCube("North wall footing",new Vector3(0,-.45f,30.35f),new Vector3(64,.45f,1.35f),darkMat);
+            VisualCube("South wall footing",new Vector3(0,-.45f,-30.35f),new Vector3(64,.45f,1.35f),darkMat);
+            VisualCube("East wall footing",new Vector3(30.35f,-.45f,0),new Vector3(1.35f,.45f,64),darkMat);
+            VisualCube("West wall footing",new Vector3(-30.35f,-.45f,0),new Vector3(1.35f,.45f,64),darkMat);
+            for (int i=-5;i<=5;i++)
+            {
+                float p=i*5.7f;
+                VisualCube("North concrete buttress "+i,new Vector3(p,3,30.35f),new Vector3(.42f,7.2f,.32f),detailMat);
+                VisualCube("South concrete buttress "+i,new Vector3(p,3,-30.35f),new Vector3(.42f,7.2f,.32f),detailMat);
+                VisualCube("North warning panel "+i,new Vector3(p,5.65f,30.28f),new Vector3(1.25f,.16f,.08f),hazardMat);
+            }
             for(int i=-2;i<=2;i++)
             {
                 float x=i*10;
                 Cube("Central barricade "+i,new Vector3(x,1.05f,0),new Vector3(3.5f,2.1f,7),wallMat);
+                VisualCube("Barricade top armor "+i,new Vector3(x,2.12f,0),new Vector3(3.7f,.16f,7.15f),detailMat);
+                VisualCube("Barricade front hazard "+i,new Vector3(x,1.05f,-3.56f),new Vector3(2.8f,.22f,.08f),hazardMat);
                 Cube("North cover "+i,new Vector3(x+4,1.0f,17),new Vector3(5,2,2.2f),wallMat);
                 Cube("South cover "+i,new Vector3(x-4,1.0f,-17),new Vector3(5,2,2.2f),wallMat);
             }
+            // Reinforced guard towers with platforms, braces, vents and blue status lights.
             for(int i=0;i<4;i++)
             {
                 float x=(i%2==0?-1:1)*23, z=(i<2?-1:1)*22;
-                Cube("Tower "+i,new Vector3(x,4,z),new Vector3(4,8,4),wallMat);
-                Cube("Tower beacon "+i,new Vector3(x,8.2f,z),new Vector3(4.2f,.35f,4.2f),accentMat);
+                Cube("Guard tower "+i,new Vector3(x,4,z),new Vector3(4,8,4),wallMat);
+                VisualCube("Tower armored platform "+i,new Vector3(x,7.8f,z),new Vector3(5.2f,.35f,5.2f),darkMat);
+                VisualCube("Tower beacon housing "+i,new Vector3(x,8.35f,z),new Vector3(4.3f,.22f,4.3f),accentMat);
+                VisualCube("Tower blue status light "+i,new Vector3(x,8.52f,z),new Vector3(1.5f,.08f,.12f),emissiveMat);
+                for(int side=-1;side<=1;side+=2)
+                    VisualCube("Tower vertical armor "+i+" "+side,new Vector3(x+side*2.08f,4,z),new Vector3(.16f,7.2f,4.15f),detailMat);
             }
-            for(int i=-3;i<=3;i++)
-                Cube("Lane marker "+i,new Vector3(i*8,-.075f,0),new Vector3(.16f,.03f,50),accentMat);
-            var sky=GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            sky.name="Arena atmosphere"; sky.transform.position=Vector3.zero; sky.transform.localScale=Vector3.one*180;
-            sky.GetComponent<Collider>().enabled=false;
-            var sm=new Material(Shader.Find("Skybox/Procedural")); if(sm!=null) RenderSettings.skybox=sm;
-            Destroy(sky);
+            // Scattered industrial cover: crates, cable drums, barrels and sandbag stacks.
+            for(int i=0;i<8;i++)
+            {
+                float x=(i%4)*13f-19.5f;
+                float z=(i<4?10f:-10f);
+                var crate=Cube("Military supply crate "+i,new Vector3(x,.72f,z),new Vector3(2.0f,1.45f,1.7f),detailMat);
+                VisualCube("Crate lid "+i,new Vector3(x,1.48f,z),new Vector3(2.08f,.12f,1.78f),darkMat);
+                for(int k=-1;k<=1;k++)
+                    VisualCube("Crate reinforcement "+i+" "+k,new Vector3(x+k*.68f,.72f,z-.87f),new Vector3(.12f,1.35f,.08f),hazardMat);
+            }
+            for(int i=0;i<6;i++)
+            {
+                float x=(i%3)*17f-17f, z=(i<3?23f:-23f);
+                var barrel=GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                barrel.name="Industrial fuel drum "+i;
+                barrel.transform.position=new Vector3(x,.58f,z);
+                barrel.transform.localScale=new Vector3(.72f,.58f,.72f);
+                barrel.GetComponent<Renderer>().sharedMaterial=darkMat;
+                mapObjects.Add(barrel);
+                VisualCube("Drum hazard band "+i,new Vector3(x, .58f, z),new Vector3(.74f,.12f,.74f),hazardMat);
+            }
+            for(int i=0;i<5;i++)
+            {
+                float x=-24f+i*12f;
+                for(int row=0;row<2;row++)
+                    VisualCube("Sandbag defensive stack "+i+" "+row,new Vector3(x, .34f+row*.38f, row==0?5.5f:5.25f),new Vector3(3.2f,.52f,1.1f),detailMat);
+            }
+            // Tall mast lights and warm point lights add depth to the combat lanes.
+            for(int i=0;i<4;i++)
+            {
+                float x=(i%2==0?-27f:27f), z=(i<2?-8f:8f);
+                VisualCube("Floodlight mast "+i,new Vector3(x,5.5f,z),new Vector3(.22f,11f,.22f),darkMat);
+                VisualCube("Floodlight head "+i,new Vector3(x,10.9f,z),new Vector3(1.15f,.3f,.7f),detailMat);
+                var lamp=new GameObject("Floodlight illumination "+i).AddComponent<Light>();
+                lamp.type=LightType.Spot; lamp.color=new Color(.72f,.83f,1f);
+                lamp.intensity=4.5f; lamp.range=24f; lamp.spotAngle=72f;
+                lamp.shadows=LightShadows.None; lamp.transform.position=new Vector3(x,10.6f,z);
+                lamp.transform.rotation=Quaternion.Euler(78,x>0?180:0,0);
+            }
+            // Keep the sky readable and avoid the old giant sphere artefact.
+            Shader skyShader=Shader.Find("Skybox/Procedural");
+            if(skyShader!=null)
+            {
+                var sky=new Material(skyShader);
+                if(sky.HasProperty("_SkyTint")) sky.SetColor("_SkyTint",new Color(.58f,.64f,.68f));
+                if(sky.HasProperty("_AtmosphereThickness")) sky.SetFloat("_AtmosphereThickness",1.15f);
+                RenderSettings.skybox=sky;
+            }
+            DynamicGI.UpdateEnvironment();
         }
 
         void BuildPlayer()
