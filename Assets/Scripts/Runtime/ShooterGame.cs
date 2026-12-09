@@ -45,7 +45,7 @@ namespace TacticalShooter
         {
             public Transform root;
             public float health = 100, maxHealth = 100, attackAt, speed, attackDamage = 7f, strafeSign = 1, nextStrafeAt;
-            public bool isHeavy;
+            public bool isHeavy, dead;
             public int combatRole;
             public float animationOffset;
             public Transform leftArm, rightArm, leftLeg, rightLeg;
@@ -642,10 +642,11 @@ namespace TacticalShooter
 
         void DamageEnemy(Enemy e,float amount)
         {
-            if(e==null || e.root==null) return;
+            if(e==null || e.root==null || e.dead) return;
             e.health-=amount;
             if(e.health<=0)
             {
+                e.dead = true;
                 Vector3 dropPosition = e.root.position;
                 Destroy(e.root.gameObject); enemies.Remove(e); kills++;
                 if (kills % 4 == 0) SpawnSupply(dropPosition);
