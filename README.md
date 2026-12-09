@@ -25,6 +25,8 @@ A first-person arena survival shooter built with Unity 6. This repository has be
 | Fire | Left mouse button |
 | Reload | R |
 | Sprint | Left Shift |
+| Switch weapon | 1 / 2 / 3 |
+| Throw grenade | G |
 | Pause / resume | Escape |
 | Restart after defeat | Enter |
 
@@ -37,4 +39,4 @@ A first-person arena survival shooter built with Unity 6. This repository has be
 The shooter starts automatically after the first scene loads; the main scene is intentionally empty and no racing bootstrap is required.
 
 ## Status
-This is a single-player survival prototype, not a production-ready release. Online multiplayer, matchmaking, weapon selection, advanced obstacle-aware enemy navigation, character/weapon animations, sound design, mobile touch controls and production-quality character art still need implementation. Open the project in Unity 6, allow package import/compilation, then play-test before publishing.
+This is a single-player survival prototype, not a production-ready release. Online multiplayer, matchmaking, NavMesh-based navigation, imported production character/weapon assets, full reload animation rigging, spatial audio, mobile touch controls and production-quality art still need implementation. The current soldier models and reload motion are procedural prototypes. Open the project in Unity 6, allow package import/compilation, then play-test before publishing.
