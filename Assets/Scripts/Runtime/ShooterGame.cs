@@ -113,7 +113,7 @@ namespace TacticalShooter
 
         void BuildPlayer()
         {
-            var p=new GameObject("Operator"); p.actor.position=new Vector3(0,1.2f,-25);
+            var p=new GameObject("Operator"); p.transform.position=new Vector3(0,1.2f,-25);
             actor=p.transform; controller=p.AddComponent<CharacterController>(); controller.height=1.8f; controller.radius=.38f;
             controller.stepOffset=.3f; controller.slopeLimit=48;
             cam=new GameObject("First person camera").AddComponent<Camera>();
@@ -253,7 +253,7 @@ namespace TacticalShooter
         {
             foreach(var e in enemies) if(e.root!=null) Destroy(e.root.gameObject);
             enemies.Clear(); health=100; ammo=MagSize; reserve=180; kills=0; wave=1; gameOver=false; waveDelay=0; SpawnWave();
-            transform.position=new Vector3(0,1.2f,-25); look=Vector2.zero;
+            actor.position=new Vector3(0,1.2f,-25); actor.rotation=Quaternion.identity; look=Vector2.zero;
         }
 
         void OnGUI()

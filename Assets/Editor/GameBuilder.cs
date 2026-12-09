@@ -117,9 +117,6 @@ namespace TacticalStrike.EditorTools
             Directory.CreateDirectory("Assets/Scenes");
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            var bootstrap = new GameObject("GameBootstrap");
-            bootstrap.AddComponent<GameBootstrap>();
-
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
                 throw new Exception("Failed to save scene " + ScenePath);
