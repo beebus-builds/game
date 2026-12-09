@@ -13,7 +13,7 @@ PlayerSettings:
   useOnDemandResources: 0
   accelerometerFrequency: 60
   companyName: Apex Studio
-  productName: Formula Racer
+  productName: Tactical Strike
   defaultCursor: {fileID: 0}
   cursorHotspot: {x: 0, y: 0}
   m_SplashScreenBackgroundColor: {r: 0.02, g: 0.03, b: 0.05, a: 1}
@@ -170,7 +170,7 @@ PlayerSettings:
   androidMaxAspectRatio: 2.4
   androidMinAspectRatio: 1
   applicationIdentifier:
-    Android: com.apexstudio.formularacer
+    Android: com.apexstudio.tacticalstrike
   buildNumber:
     Standalone: 0
     VisionOS: 0
@@ -648,14 +648,14 @@ PlayerSettings:
   editorAssembliesCompatibilityLevel: 1
   m_RenderingPath: 1
   m_MobileRenderingPath: 1
-  metroPackageName: FormulaRacer
+  metroPackageName: TacticalStrike
   metroPackageVersion: 
   metroCertificatePath: 
   metroCertificatePassword: 
   metroCertificateSubject: 
   metroCertificateIssuer: 
   metroCertificateNotAfter: 0000000000000000
-  metroApplicationDescription: FormulaRacer
+  metroApplicationDescription: Tactical Strike
   wsaImages: {}
   metroTileShortName: 
   metroTileShowName: 0

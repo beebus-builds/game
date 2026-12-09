@@ -107,7 +107,6 @@ namespace TacticalStrike.EditorTools
             PlayerSettings.stripEngineCode = false;
             PlayerSettings.SplashScreen.backgroundColor = new Color(0.02f, 0.03f, 0.05f);
             QualitySettings.vSyncCount = 1;
-            AssetSetup.Configure();
             AssetDatabase.SaveAssets();
             Debug.Log("Project configured for " + ProductName);
         }
