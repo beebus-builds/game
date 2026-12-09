@@ -51,7 +51,6 @@ namespace TacticalShooter
             public int combatRole;
             public float animationOffset;
             public Transform leftArm, rightArm, leftLeg, rightLeg;
-            public float animationOffset;
         }
 
         sealed class Grenade
