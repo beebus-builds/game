@@ -325,26 +325,44 @@ namespace TacticalShooter
             flashUntil = Time.time + .045f;
             if (audioSource != null && rifleShotClip != null) audioSource.PlayOneShot(rifleShotClip, .55f);
             lastHitHeadshot = false;
-            Ray ray=cam.ViewportPointToRay(new Vector3(.5f,.5f,0));
-            if(Physics.Raycast(ray,out RaycastHit hit,110))
+            int pellets = currentWeapon == 2 ? 7 : 1;
+            bool confirmedHit = false;
+            bool confirmedHeadshot = false;
+            for (int pellet = 0; pellet < pellets; pellet++)
             {
+                Vector3 spread = currentWeapon == 2
+                    ? new Vector3(Random.Range(-.065f,.065f), Random.Range(-.065f,.065f), 0)
+                    : Vector3.zero;
+                Ray ray = cam.ViewportPointToRay(new Vector3(.5f,.5f,0));
+                Vector3 direction = (ray.direction + cam.transform.right*spread.x + cam.transform.up*spread.y).normalized;
+                if (!Physics.Raycast(ray.origin,direction,out RaycastHit hit,110)) continue;
                 var target=hit.collider.GetComponentInParent<EnemyMarker>();
                 if(target!=null)
                 {
                     bool headshot = hit.collider.name == "Helmet";
-                    lastHitHeadshot = headshot;
-                    hitMarkerUntil = Time.time + .16f;
-                    if (headshot) headshots++;
-                    DamageEnemy(target.Owner, headshot ? CurrentDamage * 2f : CurrentDamage);
-                    SpawnTracer(cam.transform.position + cam.transform.forward * .35f, hit.point, headshot ? new Color(1f,.78f,.25f) : new Color(.95f,.88f,.58f), .025f, .045f);
+                    confirmedHit = true;
+                    confirmedHeadshot |= headshot;
+                    float pelletDamage = CurrentDamage / pellets;
+                    DamageEnemy(target.Owner, headshot ? pelletDamage * 2f : pelletDamage);
+                    if (pellet < 3)
+                        SpawnTracer(cam.transform.position + cam.transform.forward * .35f, hit.point, headshot ? new Color(1f,.78f,.25f) : new Color(.95f,.88f,.58f), .025f, .045f);
                 }
-                else
+                else if (pellet == 0 || currentWeapon == 2 && pellet < 3)
                 {
                     SpawnTracer(cam.transform.position + cam.transform.forward * .35f, hit.point, new Color(1f,.72f,.28f), .018f, .035f);
                     var impact=GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                    impact.transform.position=hit.point; impact.transform.localScale=Vector3.one*.07f;
-                    impact.GetComponent<Renderer>().sharedMaterial=accentMat; Destroy(impact.GetComponent<Collider>()); Destroy(impact,1.1f);
+                    impact.transform.position=hit.point;
+                    impact.transform.localScale=Vector3.one*.055f;
+                    impact.GetComponent<Renderer>().sharedMaterial=accentMat;
+                    Destroy(impact.GetComponent<Collider>());
+                    Destroy(impact,1.1f);
                 }
+            }
+            if (confirmedHit)
+            {
+                lastHitHeadshot = confirmedHeadshot;
+                if (confirmedHeadshot) headshots++;
+                hitMarkerUntil = Time.time + .16f;
             }
         }
 
