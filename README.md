@@ -15,7 +15,8 @@ A first-person arena survival shooter built with Unity 6. This repository has be
 - Armored heavy enemies with increased health and damage, plus collectible supply crates that restore health and ammunition.
 - Escalating survival waves with increasing enemy counts and movement speed.
 - Health, ammunition, wave, elimination and headshot HUD, damage feedback, pause and mission-failed screens.
-- Runtime-generated arena, cover lanes, perimeter walls, towers and lighting.
+- Upgraded military training-ground arena with concrete panel seams, reinforced perimeter structures, guard towers, industrial supply crates, fuel drums, sandbag cover, warning stripes and floodlights.
+- Improved directional sunlight, soft shadows, tri-light ambient setup, atmospheric distance fog, reflective material response and emissive blue/orange status and muzzle lighting.
 
 ## Controls
 | Action | Keyboard / Mouse |
