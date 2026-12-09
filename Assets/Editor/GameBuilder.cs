@@ -13,9 +13,9 @@ namespace FormulaRacer.EditorTools
     public static class GameBuilder
     {
         private const string ScenePath = "Assets/Scenes/Main.unity";
-        private const string ProductName = "Formula Racer";
+        private const string ProductName = "Tactical Strike";
         private const string CompanyName = "Apex Studio";
-        private const string AndroidId = "com.apexstudio.formularacer";
+        private const string AndroidId = "com.apexstudio.tacticalstrike";
 
         [MenuItem("Formula Racer/Rebuild Scene")]
         public static void RebuildScene()
