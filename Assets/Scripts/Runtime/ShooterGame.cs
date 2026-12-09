@@ -13,7 +13,7 @@ namespace TacticalShooter
         const float FireInterval = 0.105f;
         static ShooterGame instance;
         readonly List<Enemy> enemies = new List<Enemy>();
-        readonly List<GameObject> mapObjects = new List<GameObject>();
+        readonly List<GameObject> pickups = new List<GameObject>();
         Camera cam;
         Transform actor;
         CharacterController controller;
@@ -27,13 +27,14 @@ namespace TacticalShooter
         int headshots;
         Vector2 look;
         GUIStyle title, hud, small, button;
-        Material enemyMat, floorMat, wallMat, accentMat;
+        Material enemyMat, heavyMat, floorMat, wallMat, accentMat, pickupMat;
         AudioSource audioSource;
 
         public sealed class Enemy
         {
             public Transform root;
-            public float health = 100, attackAt, speed, strafeSign = 1, nextStrafeAt;
+            public float health = 100, maxHealth = 100, attackAt, speed, attackDamage = 7f, strafeSign = 1, nextStrafeAt;
+            public bool isHeavy;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -60,10 +61,15 @@ namespace TacticalShooter
         void BuildMaterials()
         {
             enemyMat = MakeMat(new Color(.56f,.16f,.13f), .12f);
+            heavyMat = MakeMat(new Color(.22f,.25f,.29f), .72f);
+            pickupMat = MakeMat(new Color(.18f,.8f,.48f), .35f);
             floorMat = MakeMat(new Color(.16f,.19f,.21f), .05f);
             wallMat = MakeMat(new Color(.25f,.29f,.31f), .18f);
             accentMat = MakeMat(new Color(.94f,.52f,.12f), .3f);
-            tracerMat = new Material(Shader.Find("Sprites/Default"));
+            Shader tracerShader = Shader.Find("Sprites/Default");
+            if (tracerShader == null) tracerShader = Shader.Find("Unlit/Color");
+            if (tracerShader == null) tracerShader = Shader.Find("Standard");
+            tracerMat = new Material(tracerShader);
             rifleShotClip = CreateShotClip(105f, .095f, .65f);
             enemyShotClip = CreateShotClip(72f, .12f, .5f);
         }
@@ -103,7 +109,7 @@ namespace TacticalShooter
             line.SetPosition(1, to);
             line.startWidth = width;
             line.endWidth = width * .12f;
-            line.material = tracerMat;
+            line.sharedMaterial = tracerMat;
             line.startColor = color;
             line.endColor = new Color(color.r, color.g, color.b, .12f);
             line.numCapVertices = 2;
@@ -196,6 +202,7 @@ namespace TacticalShooter
             if(Input.GetKeyDown(KeyCode.R)) BeginReload();
             if(reloading && Time.time>=reloadAt) FinishReload();
             UpdateEnemies();
+            UpdatePickups();
             if (muzzleLight != null && muzzleLight.enabled && Time.time >= flashUntil) muzzleLight.enabled = false;
             if(damageFlash>0) damageFlash-=Time.deltaTime;
             if(enemies.Count==0 && waveDelay<=0) waveDelay=2.5f;
@@ -281,7 +288,31 @@ namespace TacticalShooter
                 root.name="Hostile "+(i+1); root.transform.position=pos;
                 root.GetComponent<Renderer>().sharedMaterial=enemyMat;
                 root.GetComponent<CapsuleCollider>().height=1.8f;
-                var e=new Enemy{root=root.transform,health=100,speed=2.1f+Mathf.Min(wave*.12f,1.5f),attackAt=Time.time+Random.Range(.8f,2.2f),strafeSign=Random.value>.5f?1f:-1f,nextStrafeAt=Time.time+Random.Range(1.5f,3f)};
+                bool heavy = wave >= 2 && Random.value < Mathf.Min(.16f + wave * .018f, .38f);
+                var e=new Enemy
+                {
+                    root=root.transform,
+                    health=heavy ? 180f : 100f,
+                    maxHealth=heavy ? 180f : 100f,
+                    speed=heavy ? 1.45f : 2.1f+Mathf.Min(wave*.12f,1.5f),
+                    attackDamage=heavy ? 11f : 7f,
+                    isHeavy=heavy,
+                    attackAt=Time.time+Random.Range(.8f,2.2f),
+                    strafeSign=Random.value>.5f?1f:-1f,
+                    nextStrafeAt=Time.time+Random.Range(1.5f,3f)
+                };
+                if (heavy)
+                {
+                    root.transform.localScale = new Vector3(1.13f,1.08f,1.13f);
+                    root.GetComponent<Renderer>().sharedMaterial = heavyMat;
+                    var armor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    armor.name = "Heavy armor";
+                    armor.transform.SetParent(root.transform,false);
+                    armor.transform.localPosition = new Vector3(0,.08f,.36f);
+                    armor.transform.localScale = new Vector3(.82f,.58f,.18f);
+                    armor.GetComponent<Renderer>().sharedMaterial = wallMat;
+                    Destroy(armor.GetComponent<Collider>());
+                }
                 var marker=root.AddComponent<EnemyMarker>(); marker.Owner=e;
                 var head=GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 head.name="Helmet"; head.transform.SetParent(root.transform,false); head.transform.localPosition=new Vector3(0,.72f,0); head.transform.localScale=new Vector3(.72f,.62f,.72f);
@@ -325,7 +356,7 @@ namespace TacticalShooter
                 end = hit.point;
                 if (hit.collider.GetComponentInParent<CharacterController>() == controller ||
                     hit.collider.transform == actor || hit.collider.transform.IsChildOf(actor))
-                    DamagePlayer(Random.Range(5.5f, 9f));
+                    DamagePlayer(Random.Range(e.attackDamage * .72f, e.attackDamage * 1.12f));
             }
             SpawnTracer(origin, end, new Color(1f,.22f,.12f), .025f, .075f);
             if (audioSource != null && enemyShotClip != null) audioSource.PlayOneShot(enemyShotClip, .24f);
@@ -382,8 +413,8 @@ namespace TacticalShooter
                 Vector3 eye = e.root.position + Vector3.up * .62f;
                 if (d <= 28f && Time.time >= e.attackAt && HasLineOfSight(eye, playerTarget, out _))
                 {
-                    e.attackAt = Time.time + Random.Range(1.15f, 1.8f);
-                    if (d < 2.2f) DamagePlayer(11f);
+                    e.attackAt = Time.time + (e.isHeavy ? Random.Range(1.6f,2.15f) : Random.Range(1.15f,1.8f));
+                    if (d < 2.2f) DamagePlayer(e.attackDamage + 4f);
                     else EnemyShoot(e, playerTarget);
                 }
             }
@@ -395,14 +426,46 @@ namespace TacticalShooter
             e.health-=amount;
             if(e.health<=0)
             {
+                Vector3 dropPosition = e.root.position;
                 Destroy(e.root.gameObject); enemies.Remove(e); kills++;
+                if (kills % 4 == 0) SpawnSupply(dropPosition);
                 if(enemies.Count==0) waveDelay=2.5f;
+            }
+        }
+
+        void SpawnSupply(Vector3 position)
+        {
+            var supply = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            supply.name = "Combat supply";
+            supply.transform.position = position + Vector3.up * .35f;
+            supply.transform.localScale = new Vector3(.48f,.48f,.48f);
+            supply.GetComponent<Renderer>().sharedMaterial = pickupMat;
+            supply.GetComponent<Collider>().isTrigger = true;
+            pickups.Add(supply);
+        }
+
+        void UpdatePickups()
+        {
+            for (int i = pickups.Count - 1; i >= 0; i--)
+            {
+                GameObject pickup = pickups[i];
+                if (pickup == null) { pickups.RemoveAt(i); continue; }
+                pickup.transform.Rotate(0, 95f * Time.deltaTime, 0, Space.World);
+                if (Vector3.Distance(actor.position, pickup.transform.position) <= 1.55f)
+                {
+                    reserve = Mathf.Min(240, reserve + 45);
+                    health = Mathf.Min(100, health + 18f);
+                    Destroy(pickup);
+                    pickups.RemoveAt(i);
+                }
             }
         }
 
         void Restart()
         {
             foreach(var e in enemies) if(e.root!=null) Destroy(e.root.gameObject);
+            foreach(var pickup in pickups) if(pickup!=null) Destroy(pickup);
+            pickups.Clear();
             enemies.Clear(); health=100; ammo=MagSize; reserve=180; kills=0; headshots=0; wave=1; gameOver=false; reloading=false; paused=false; waveDelay=0; damageFlash=0; SpawnWave();
             actor.position=new Vector3(0,1.2f,-25); actor.rotation=Quaternion.identity; look=Vector2.zero;
         }
@@ -432,17 +495,18 @@ namespace TacticalShooter
             for (int i = 0; i < enemies.Count; i++)
             {
                 Enemy e = enemies[i];
-                if (e.root == null || e.health >= 100) continue;
+                if (e.root == null || e.health >= e.maxHealth) continue;
                 Vector3 screen = cam.WorldToScreenPoint(e.root.position + Vector3.up * 1.35f);
                 if (screen.z <= 0) continue;
                 float x = screen.x - 24f, y = Screen.height - screen.y;
                 GUI.color = new Color(.02f,.02f,.02f,.8f);
                 GUI.DrawTexture(new Rect(x,y,48,5),Texture2D.whiteTexture);
-                GUI.color = new Color(.85f,.16f,.12f,1f);
-                GUI.DrawTexture(new Rect(x,y,48f*Mathf.Clamp01(e.health/100f),5),Texture2D.whiteTexture);
+                GUI.color = e.isHeavy ? new Color(.95f,.58f,.16f,1f) : new Color(.85f,.16f,.12f,1f);
+                GUI.DrawTexture(new Rect(x,y,48f*Mathf.Clamp01(e.health/e.maxHealth),5),Texture2D.whiteTexture);
                 GUI.color = Color.white;
             }
-            GUI.Label(new Rect(24,126,420,24),"WASD MOVE  •  MOUSE AIM  •  LMB FIRE  •  R RELOAD  •  SHIFT SPRINT",small);
+            GUI.Label(new Rect(24,126,460,24),"WASD MOVE  •  MOUSE AIM  •  LMB FIRE  •  R RELOAD  •  SHIFT SPRINT",small);
+            GUI.Label(new Rect(24,148,360,22),"GREEN SUPPLY CRATES RESTORE HEALTH + AMMO",small);
             if(enemies.Count==0 && waveDelay>0) GUI.Label(new Rect(Screen.width/2-170,100,340,45),"AREA SECURED — NEXT WAVE",hud);
             if(paused || gameOver)
             {
