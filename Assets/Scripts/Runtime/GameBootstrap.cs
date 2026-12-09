@@ -93,6 +93,9 @@ namespace FormulaRacer
 
         private void Awake()
         {
+            // This repository has been converted to Tactical Strike; keep the legacy racing director dormant.
+            enabled = false;
+            return;
             if (Instance != null && Instance != this)
             {
                 Destroy(gameObject);
