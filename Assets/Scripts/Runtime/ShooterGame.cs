@@ -15,6 +15,7 @@ namespace TacticalShooter
         readonly List<Enemy> enemies = new List<Enemy>();
         readonly List<GameObject> mapObjects = new List<GameObject>();
         Camera cam;
+        Transform actor;
         CharacterController controller;
         Transform weapon;
         int ammo = MagSize, reserve = 180, kills, wave = 1;
@@ -25,7 +26,7 @@ namespace TacticalShooter
         Material playerMat, enemyMat, floorMat, wallMat, accentMat;
         AudioSource audioSource;
 
-        sealed class Enemy
+        public sealed class Enemy
         {
             public Transform root;
             public float health = 100, attackAt, speed;
@@ -112,8 +113,8 @@ namespace TacticalShooter
 
         void BuildPlayer()
         {
-            var p=new GameObject("Operator"); p.transform.position=new Vector3(0,1.2f,-25);
-            controller=p.AddComponent<CharacterController>(); controller.height=1.8f; controller.radius=.38f;
+            var p=new GameObject("Operator"); p.actor.position=new Vector3(0,1.2f,-25);
+            actor=p.transform; controller=p.AddComponent<CharacterController>(); controller.height=1.8f; controller.radius=.38f;
             controller.stepOffset=.3f; controller.slopeLimit=48;
             cam=new GameObject("First person camera").AddComponent<Camera>();
             cam.transform.SetParent(p.transform); cam.transform.localPosition=new Vector3(0,.62f,0);
@@ -154,14 +155,14 @@ namespace TacticalShooter
         {
             look.x += Input.GetAxisRaw("Mouse X")*2.25f;
             look.y = Mathf.Clamp(look.y-Input.GetAxisRaw("Mouse Y")*2.1f,-82,82);
-            transform.rotation=Quaternion.Euler(0,look.x,0);
+            actor.rotation=Quaternion.Euler(0,look.x,0);
             cam.transform.localRotation=Quaternion.Euler(look.y,0,0);
         }
 
         void Move()
         {
             float speed=Input.GetKey(KeyCode.LeftShift)?9.2f:6.1f;
-            Vector3 dir=transform.right*Input.GetAxisRaw("Horizontal")+transform.forward*Input.GetAxisRaw("Vertical");
+            Vector3 dir=actor.right*Input.GetAxisRaw("Horizontal")+actor.forward*Input.GetAxisRaw("Vertical");
             if(dir.sqrMagnitude>1) dir.Normalize();
             controller.Move((dir*speed+Vector3.down*2.5f)*Time.deltaTime);
             if(weapon!=null) weapon.localPosition=Vector3.Lerp(weapon.localPosition,new Vector3(.28f,-.25f,.55f)+(dir.sqrMagnitude>.1f?new Vector3(0,Mathf.Sin(Time.time*12)*.012f,0):Vector3.zero),Time.deltaTime*12);
@@ -222,7 +223,7 @@ namespace TacticalShooter
             for(int i=enemies.Count-1;i>=0;i--)
             {
                 Enemy e=enemies[i]; if(e.root==null){enemies.RemoveAt(i);continue;}
-                Vector3 delta=transform.position-e.root.position; delta.y=0;
+                Vector3 delta=actor.position-e.root.position; delta.y=0;
                 float d=delta.magnitude;
                 if(d>1.65f)
                 {
