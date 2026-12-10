@@ -1,42 +1,96 @@
-﻿# Tactical Strike
+﻿<div align="center">
 
-A first-person arena survival shooter built with Unity 6. This repository has been refocused on the shooter project: racing gameplay, race assets, track data, race tooling, racing screenshots and trailer files have been removed.
+# 🎯 Tactical Strike
 
-## Gameplay
-- Single-player survival combat against escalating enemy waves in a military training arena.
-- Three selectable weapons: assault rifle, tactical pistol and seven-pellet spread combat shotgun, each with separate magazines, reserves, fire rates and damage.
-- Throwable fragmentation grenades, health and ammo pickups, headshots, hit markers, enemy health bars and damage feedback.
-- Procedural soldier models and arena scenery, hitscan shooting, recoil, muzzle effects and simple enemy combat roles.
-- HUD, pause and mission-failed screens.
+[![Unity 6](https://img.shields.io/badge/Unity-6-000000?style=flat&logo=unity&logoColor=white)](https://unity.com)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Android-blue?style=flat)]()
+[![Status](https://img.shields.io/badge/Status-Prototype-orange?style=flat)]()
+[![License](https://img.shields.io/badge/License-MIT-green?style=flat)]()
 
-## Controls
+*A high-octane first-person arena survival shooter built from scratch in Unity 6.*
 
-| Action | Desktop | Mobile (landscape) |
-| --- | --- | --- |
-| Move | W A S D | Drag the MOVE pad at lower left |
-| Aim | Mouse | Swipe on the right side |
-| Fire | Left mouse button | Hold FIRE at lower right |
-| Reload | R | Tap RELOAD |
-| Sprint | Left Shift | Hold SPRINT |
-| Switch weapon | 1 / 2 / 3 | Tap WEAPON to cycle |
-| Throw grenade | G | Tap GRENADE |
-| Pause / resume | Escape | Tap PAUSE / RESUME |
-| Restart after defeat | Enter | Tap REDEPLOY |
+</div>
 
-## Project structure
-- Main gameplay and touch controls: `Assets/Scripts/Runtime/ShooterGame.cs`
-- Editor build and scene tools: `Assets/Editor/GameBuilder.cs`
-- Main scene: `Assets/Scenes/Main.unity`
-- Generic environment textures and particle/sky shaders remain available under `Assets/Resources`.
+---
 
-The shooter starts automatically after the first scene loads. The main scene is intentionally empty; runtime initialization creates the game.
+## 🎮 Overview
 
-## Build
-Ready-to-run packages are in `Builds`:
-- Windows desktop: unzip `Builds/TacticalStrike-Windows.zip` and launch `TacticalStrike.exe`.
-- Android phone: install `Builds/Android/TacticalStrike.apk`. The APK includes ARMv7 and ARM64 builds.
+**Tactical Strike** is a fast-paced single-player survival shooter set in a military training arena. Face escalating waves of enemies, master an arsenal of dynamic weapons, and survive against the odds with responsive desktop and mobile touch controls.
 
-To rebuild, open the project with Unity 6. Use **Tactical Strike > Build Windows** for desktop or **Tactical Strike > Build Android APK** for Android. Android Build Support and a configured JDK/SDK are required.
+---
 
-## Status
-This is a single-player prototype. Mobile touch input is supported, but performance and control feel should be checked on target devices before publishing. Online multiplayer, matchmaking, NavMesh navigation, production character and weapon assets, and production-quality art are not included.
+## ✨ Key Features
+
+- **Dynamic Combat Arena:** Single-player survival combat against waves of procedurally spawned enemy soldiers.
+- **Weapon Arsenal:** 
+  - 🔫 **Assault Rifle:** Rapid-fire versatile medium-range rifle.
+  - 🥋 **Tactical Pistol:** Reliable sidearm with quick handling.
+  - 💥 **Combat Shotgun:** Devastating 7-pellet spread close-quarters powerhouse.
+- **Tactical Utility:** Throwable fragmentation grenades, health & ammo pickups, headshots, hit markers, and dynamic enemy health bars.
+- **Immersive Feedback:** Hitscan shooting, realistic recoil, muzzle flash effects, and clear damage feedback.
+- **Cross-Platform Input:** Fully playable on Windows desktop (Mouse & Keyboard) and Android mobile devices (virtual analog thumbsticks & touch buttons).
+
+---
+
+## 🕹️ Controls Reference
+
+| Action | Desktop (PC) | Mobile (Landscape) |
+| :--- | :--- | :--- |
+| **Move** | `W` `A` `S` `D` | Drag `MOVE` pad (Lower Left) |
+| **Aim** | Mouse | Swipe right screen area |
+| **Fire** | Left Mouse Button | Hold `FIRE` button (Lower Right) |
+| **Reload** | `R` | Tap `RELOAD` |
+| **Sprint** | Left `Shift` | Hold `SPRINT` |
+| **Switch Weapon** | `1` / `2` / `3` | Tap `WEAPON` to cycle |
+| **Throw Grenade** | `G` | Tap `GRENADE` |
+| **Pause / Resume** | `Escape` | Tap `PAUSE` / `RESUME` |
+| **Redeploy / Restart** | `Enter` | Tap `REDEPLOY` |
+
+---
+
+## 🛠️ Project Structure
+
+```text
+game/
+├── Assets/
+│   ├── Editor/         # Custom Unity editor build tools (GameBuilder.cs)
+│   ├── Plugins/        # Android plugins & manifest
+│   ├── Resources/      # Shaders, textures, and procedural models (.fbx)
+│   ├── Scenes/         # Main gameplay scene (Main.unity)
+│   └── Scripts/        # Runtime core gameplay & UI (ShooterGame.cs)
+├── Builds/             # Pre-built Windows & Android packages
+├── ProjectSettings/    # Unity project configurations
+└── tools/              # Blender procedural model generation scripts
+```
+
+> **Note:** The gameplay initializes automatically at runtime upon loading the main scene.
+
+---
+
+## 📦 Builds & Installation
+
+Pre-built packages are available in the `Builds/` directory:
+
+- **Windows Desktop:** Extract `Builds/TacticalStrike-Windows.zip` and run `TacticalStrike.exe`.
+- **Android Mobile:** Install `Builds/Android/TacticalStrike.apk` (supports ARMv7 & ARM64).
+
+### Rebuilding from Source
+1. Open the project in **Unity 6**.
+2. Use the top menu **Tactical Strike** to build:
+   - **Build Windows** for desktop executable.
+   - **Build Android APK** for mobile release (requires Android SDK/JDK setup).
+
+---
+
+## 🔧 Procedural Assets & Tools
+
+This repository includes Python-based Blender scripts under `tools/blender/` for procedurally generating weapon and prop models (`.blend` $\rightarrow$ `.fbx`):
+```bash
+python tools/blender/generate_models.py
+```
+
+---
+
+## 📄 License
+
+Distributed under the MIT License. See `LICENSE` for more information.
