@@ -20,6 +20,9 @@ namespace TacticalShooter
         Transform weapon;
         Transform weaponRoot;
         Transform magazine;
+        Vector3 magazineStartPosition;
+        Vector3 magazineDropDirection;
+        bool magazineDropValid;
         Light muzzleLight;
         GameObject muzzleFlashVisual;
         Material tracerMat;
@@ -38,8 +41,12 @@ namespace TacticalShooter
         bool reloading, paused, gameOver, lastHitHeadshot;
         int headshots;
         Vector2 look;
+        Vector2 touchMove;
+        Vector2 touchLook;
+        bool touchFire, touchSprint;
+        int moveFinger = -1, lookFinger = -1;
         GUIStyle title, hud, small, button;
-        Material enemyMat, heavyMat, floorMat, wallMat, accentMat, pickupMat, grenadeMat, detailMat, darkMat, hazardMat, emissiveMat;
+        Material enemyMat, heavyMat, floorMat, wallMat, accentMat, pickupMat, grenadeMat, detailMat, darkMat, hazardMat, emissiveMat, flashMat;
         AudioSource audioSource;
 
         public sealed class Enemy
@@ -86,8 +93,10 @@ namespace TacticalShooter
             heavyMat = MakeMat(new Color(.12f,.15f,.18f), .78f);
             pickupMat = MakeMat(new Color(.12f,.72f,.38f), .3f);
             grenadeMat = MakeMat(new Color(.105f,.14f,.09f), .72f);
-            floorMat = MakeMat(new Color(.19f,.205f,.20f), .12f);
-            wallMat = MakeMat(new Color(.27f,.30f,.31f), .28f);
+            floorMat = MakeTexturedMat(new Color(.68f,.70f,.68f), .08f,
+                "Asphalt_Diffuse", "Asphalt_nor_gl", 10f, 10f);
+            wallMat = MakeTexturedMat(new Color(.92f,.97f,1f), .04f,
+                "Concrete_Diffuse", "Concrete_nor_gl", 22f, 22f);
             accentMat = MakeMat(new Color(.92f,.39f,.075f), .42f);
             detailMat = MakeMat(new Color(.38f,.40f,.38f), .55f);
             darkMat = MakeMat(new Color(.055f,.07f,.075f), .68f);
@@ -119,6 +128,25 @@ namespace TacticalShooter
             return m;
         }
 
+        Material MakeTexturedMat(Color tint, float metallic, string albedoName, string normalName, float tileX, float tileY)
+        {
+            Material m = MakeMat(tint, metallic);
+            Texture2D albedo = Resources.Load<Texture2D>("Textures/" + albedoName);
+            Texture2D normal = Resources.Load<Texture2D>("Textures/" + normalName);
+            if (albedo != null)
+            {
+                m.SetTexture("_MainTex", albedo);
+                m.SetTextureScale("_MainTex", new Vector2(tileX, tileY));
+            }
+            if (normal != null && m.HasProperty("_BumpMap"))
+            {
+                m.SetTexture("_BumpMap", normal);
+                m.SetFloat("_BumpScale", .32f);
+                m.EnableKeyword("_NORMALMAP");
+            }
+            return m;
+        }
+
         AudioClip CreateShotClip(float frequency, float duration, float volume)
         {
             const int rate = 22050;
@@ -137,6 +165,13 @@ namespace TacticalShooter
             return clip;
         }
 
+        void SpawnBrassCasing() {
+            // Spawn casing ejected rear-right from muzzle
+            Vector3 casingOrigin = cam.transform.position + cam.transform.forward * .35f + cam.transform.right * .15f + cam.transform.up * .05f;
+            Vector3 casingDirection = cam.transform.forward * -0.7f + cam.transform.right * 0.6f + cam.transform.up * 0.2f;
+            // Use a simpler tracer/visual for casing for now
+            SpawnTracer(casingOrigin, casingOrigin + casingDirection * 1.5f, new Color(.95f,.88f,.58f), .01f, .12f);
+        }
         void SpawnTracer(Vector3 from, Vector3 to, Color color, float width, float duration)
         {
             var go = new GameObject("Bullet tracer");
@@ -237,14 +272,31 @@ namespace TacticalShooter
                     VisualCube("Tower vertical armor "+i+" "+side,new Vector3(x+side*2.08f,4,z),new Vector3(.16f,7.2f,4.15f),detailMat);
             }
             // Scattered industrial cover: crates, cable drums, barrels and sandbag stacks.
+            GameObject cratePrefab = Resources.Load<GameObject>("Models/TacticalCrate");
             for(int i=0;i<8;i++)
             {
                 float x=(i%4)*13f-19.5f;
                 float z=(i<4?10f:-10f);
-                var crate=Cube("Military supply crate "+i,new Vector3(x,.72f,z),new Vector3(2.0f,1.45f,1.7f),detailMat);
-                VisualCube("Crate lid "+i,new Vector3(x,1.48f,z),new Vector3(2.08f,.12f,1.78f),darkMat);
-                for(int k=-1;k<=1;k++)
-                    VisualCube("Crate reinforcement "+i+" "+k,new Vector3(x+k*.68f,.72f,z-.87f),new Vector3(.12f,1.35f,.08f),hazardMat);
+                if (cratePrefab != null)
+                {
+                    GameObject crateGo = Instantiate(cratePrefab);
+                    crateGo.name = "Military supply crate " + i;
+                    crateGo.transform.position = new Vector3(x, 0f, z);
+                    crateGo.transform.rotation = Quaternion.Euler(-90f, 0f, 0f);
+                    crateGo.transform.localScale = new Vector3(2.8f, 2.8f, 2.8f);
+                    // Add box collider for cover (sized in local space, pre-rotation)
+                    var col = crateGo.AddComponent<BoxCollider>();
+                    col.size = new Vector3(0.62f, 0.62f, 0.56f);
+                    col.center = new Vector3(0, 0f, 0.28f);
+                    mapObjects.Add(crateGo);
+                }
+                else
+                {
+                    var crate=Cube("Military supply crate "+i,new Vector3(x,.72f,z),new Vector3(2.0f,1.45f,1.7f),detailMat);
+                    VisualCube("Crate lid "+i,new Vector3(x,1.48f,z),new Vector3(2.08f,.12f,1.78f),darkMat);
+                    for(int k=-1;k<=1;k++)
+                        VisualCube("Crate reinforcement "+i+" "+k,new Vector3(x+k*.68f,.72f,z-.87f),new Vector3(.12f,1.35f,.08f),hazardMat);
+                }
             }
             for(int i=0;i<6;i++)
             {
@@ -294,7 +346,7 @@ namespace TacticalShooter
             controller.stepOffset=.3f; controller.slopeLimit=48;
             cam=new GameObject("First person camera").AddComponent<Camera>();
             cam.transform.SetParent(p.transform); cam.transform.localPosition=new Vector3(0,.62f,0);
-            cam.fieldOfView=82; cam.nearClipPlane=.04f; cam.farClipPlane=180;
+             cam.fieldOfView=defaultFOV; cam.nearClipPlane=.04f; cam.farClipPlane=180;
             cam.gameObject.AddComponent<AudioListener>();
             BuildWeaponModel();
             var flash = new GameObject("Muzzle flash light");
@@ -339,6 +391,11 @@ namespace TacticalShooter
             weaponRoot.localPosition = new Vector3(.28f, -.25f, .55f);
             weaponRoot.localRotation = Quaternion.Euler(0, 0, -2);
             weapon = weaponRoot;
+
+            // Generated FBX models (see tools/blender/generate_models.py); procedural fallback below
+            string[] fbxPaths = { "Models/AssaultRifle", "Models/TacticalPistol", "Models/CombatShotgun" };
+            string[] fbxRoots = { "Rifle_Root", "Pistol_Root", "Shotgun_Root" };
+            if (TryBuildFBXWeapon(fbxPaths[currentWeapon], fbxRoots[currentWeapon])) return;
             float bodyWidth = currentWeapon == 1 ? .12f : currentWeapon == 2 ? .2f : .16f;
             float bodyLength = currentWeapon == 1 ? .34f : currentWeapon == 2 ? .48f : .62f;
             WeaponPart("Weapon receiver", PrimitiveType.Cube, weaponRoot, new Vector3(0,0,0), new Vector3(bodyWidth,.16f,bodyLength), wallMat);
@@ -361,6 +418,54 @@ namespace TacticalShooter
                 WeaponPart("Rifle sight", PrimitiveType.Cube, weaponRoot, new Vector3(0,.115f,.08f), new Vector3(.055f,.06f,.12f), pickupMat);
             }
             magazine = WeaponPart("Detachable magazine", PrimitiveType.Cube, weaponRoot, new Vector3(0,-.105f,-.08f), currentWeapon==2 ? new Vector3(.12f,.2f,.12f) : new Vector3(.09f,.19f,.11f), heavyMat).transform;
+            magazineStartPosition = magazine.localPosition;
+            magazineDropDirection = Vector3.down;
+            magazineDropValid = true;
+        }
+
+        bool TryBuildFBXWeapon(string resourcePath, string rootName)
+        {
+            GameObject prefab = Resources.Load<GameObject>(resourcePath);
+            if (prefab == null) return false;
+            GameObject modelGo = Instantiate(prefab, weaponRoot);
+            modelGo.name = resourcePath.Substring(resourcePath.LastIndexOf('/') + 1) + "_Model";
+            // Blender Z-up -> Unity Y-up (-90 X), then face +Z forward (180 Y); same convention as the rifle
+            modelGo.transform.localPosition = new Vector3(0f, -.04f, 0f);
+            modelGo.transform.localRotation = Quaternion.Euler(-90f, 180f, 0f);
+            modelGo.transform.localScale = Vector3.one;
+            // Grab magazine child for reload animation
+            Transform magChild = modelGo.transform.Find(rootName + "/Magazine");
+            if (magChild == null) magChild = modelGo.transform.Find("Magazine");
+            magazine = magChild != null ? magChild : modelGo.transform;
+            CaptureMagazineMotion();
+            return true;
+        }
+
+        void CaptureMagazineMotion()
+        {
+            // Remember where the magazine starts and which parent-space direction points "down the
+            // grip", so the reload animation works for every FBX weapon regardless of its node axes.
+            magazineStartPosition = magazine.localPosition;
+            magazineDropDirection = Vector3.down;
+            magazineDropValid = false;
+            if (magazine.parent == null || weaponRoot == null) return;
+            Vector3 weaponUpWorld = weaponRoot.TransformDirection(Vector3.up).normalized;
+            Vector3 bestWorld = Vector3.up;
+            float bestDot = -2f;
+            Vector3[] axes = { magazine.TransformDirection(Vector3.right), magazine.TransformDirection(Vector3.up), magazine.TransformDirection(Vector3.forward) };
+            for (int i = 0; i < axes.Length; i++)
+            {
+                Vector3 axis = axes[i].normalized;
+                float d = Vector3.Dot(axis, weaponUpWorld);
+                if (d > bestDot) { bestDot = d; bestWorld = axis; }
+                if (-d > bestDot) { bestDot = -d; bestWorld = -axis; }
+            }
+            Vector3 dropParent = magazine.parent.InverseTransformDirection(-bestWorld);
+            if (dropParent.sqrMagnitude > .001f)
+            {
+                magazineDropDirection = dropParent.normalized;
+                magazineDropValid = true;
+            }
         }
 
         void SwitchWeapon(int index)
@@ -375,22 +480,34 @@ namespace TacticalShooter
         {
             if (!reloading || weaponRoot == null || magazine == null) return;
             float t = Mathf.Clamp01((Time.time - reloadStartedAt) / CurrentReloadDuration);
-            float drop = Mathf.Sin(Mathf.Clamp01(t / .38f) * Mathf.PI * .5f);
-            magazine.localPosition = Vector3.Lerp(new Vector3(0,-.105f,-.08f), new Vector3(0,-.38f,-.08f), drop);
+            float drop;
+            if (t < .38f) drop = Mathf.Sin(Mathf.Clamp01(t / .38f) * Mathf.PI * .5f);
+            else if (t < .78f) drop = 1f;
+            else drop = 1f - ((t - .78f) / .22f);
+            Vector3 dir = magazineDropValid ? magazineDropDirection : Vector3.down;
+            magazine.localPosition = magazineStartPosition + dir * (drop * .28f);
             magazine.gameObject.SetActive(t < .38f || t > .78f);
-            if (t > .78f)
-                magazine.localPosition = Vector3.Lerp(new Vector3(0,-.38f,-.08f), new Vector3(0,-.105f,-.08f), (t-.78f)/.22f);
             weaponRoot.localRotation = Quaternion.Slerp(Quaternion.Euler(0,0,-2), Quaternion.Euler(18,-8,-18), Mathf.Sin(t*Mathf.PI));
         }
 
+        void HandleADS() {
+            if (Input.GetMouseButton(1) || touchFire) { // Right mouse button or touch fire used for ADS
+                isADS = true;
+                cam.fieldOfView = adsFOV;
+            } else {
+                isADS = false;
+                cam.fieldOfView = defaultFOV;
+            }
+        }
         void Update()
         {
+            ReadTouchControls();
             if(gameOver){ if(Input.GetKeyDown(KeyCode.Return)) Restart(); return; }
             if(Input.GetKeyDown(KeyCode.Escape)){ paused=!paused; Cursor.lockState=paused?CursorLockMode.None:CursorLockMode.Locked; Cursor.visible=paused; }
             if(paused) return;
             if(Cursor.lockState!=CursorLockMode.Locked && Input.GetMouseButtonDown(0)){ Cursor.lockState=CursorLockMode.Locked; Cursor.visible=false; }
             Aim(); Move();
-            if(Input.GetMouseButton(0)) Fire();
+            if(Input.GetMouseButton(0) || touchFire) Fire();
             if (Input.GetKeyDown(KeyCode.Alpha1)) SwitchWeapon(0);
             if (Input.GetKeyDown(KeyCode.Alpha2)) SwitchWeapon(1);
             if (Input.GetKeyDown(KeyCode.Alpha3)) SwitchWeapon(2);
@@ -413,17 +530,17 @@ namespace TacticalShooter
 
         void Aim()
         {
-            look.x += Input.GetAxisRaw("Mouse X")*2.25f;
-            look.y = Mathf.Clamp(look.y-Input.GetAxisRaw("Mouse Y")*2.1f,-82,82);
+            look.x += Input.GetAxisRaw("Mouse X")*2.25f + touchLook.x;
+            look.y = Mathf.Clamp(look.y-Input.GetAxisRaw("Mouse Y")*2.1f-touchLook.y,-82,82);
             actor.rotation=Quaternion.Euler(0,look.x,0);
             cam.transform.localRotation=Quaternion.Euler(look.y,0,0);
         }
 
         void Move()
         {
-            bool sprinting = Input.GetKey(KeyCode.LeftShift);
+            bool sprinting = Input.GetKey(KeyCode.LeftShift) || touchSprint;
             float speed=sprinting?9.2f:6.1f;
-            Vector3 dir=actor.right*Input.GetAxisRaw("Horizontal")+actor.forward*Input.GetAxisRaw("Vertical");
+            Vector3 dir=actor.right*Mathf.Clamp(Input.GetAxisRaw("Horizontal")+touchMove.x,-1,1)+actor.forward*Mathf.Clamp(Input.GetAxisRaw("Vertical")+touchMove.y,-1,1);
             if(dir.sqrMagnitude>1) dir.Normalize();
             controller.Move((dir*speed+Vector3.down*2.5f)*Time.deltaTime);
             if(weapon!=null && !reloading)
@@ -432,6 +549,49 @@ namespace TacticalShooter
                     ? new Vector3(Mathf.Sin(Time.time * (sprinting ? 17f : 12f)) * .012f, Mathf.Abs(Mathf.Cos(Time.time * (sprinting ? 17f : 12f))) * .018f, 0)
                     : Vector3.zero;
                 weapon.localPosition=Vector3.Lerp(weapon.localPosition,new Vector3(.28f,-.25f,.55f)+bob,Time.deltaTime*12);
+            }
+        }
+
+        void ReadTouchControls()
+        {
+            touchLook = Vector2.zero;
+            touchFire = false;
+            touchSprint = false;
+            if (Application.isEditor || !Application.isMobilePlatform) return;
+            for (int i = 0; i < Input.touchCount; i++)
+            {
+                Touch t = Input.GetTouch(i);
+                Vector2 p = t.position;
+                float nx = p.x / Screen.width, ny = p.y / Screen.height;
+                if (nx > .78f && ny < .30f) { touchFire = t.phase != TouchPhase.Ended && t.phase != TouchPhase.Canceled; continue; }
+                if (nx > .56f && nx < .78f && ny < .18f) { touchSprint = t.phase != TouchPhase.Ended && t.phase != TouchPhase.Canceled; continue; }
+                if (t.phase == TouchPhase.Began)
+                {
+                    if (nx > .56f && nx < .78f && ny >= .18f && ny < .36f) BeginReload();
+                    else if (nx > .78f && ny >= .22f && ny < .34f) ThrowGrenade();
+                    else if (nx > .56f && nx < .78f && ny >= .24f && ny < .36f) SwitchWeapon((currentWeapon+1)%3);
+                    else if (nx > .90f && ny > .88f) paused = true;
+                }
+                if (p.x < Screen.width * .48f)
+                {
+                    if (t.phase == TouchPhase.Began && moveFinger < 0) moveFinger = t.fingerId;
+                    if (t.fingerId == moveFinger)
+                    {
+                        float radius = Mathf.Min(Screen.width, Screen.height) * .18f;
+                        Vector2 center = new Vector2(Screen.width * .18f, Screen.height * .22f);
+                        touchMove = Vector2.ClampMagnitude((p - center) / radius, 1f);
+                        if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled) { moveFinger = -1; touchMove = Vector2.zero; }
+                    }
+                }
+                else
+                {
+                    if (t.phase == TouchPhase.Began && lookFinger < 0 && p.y > Screen.height * .2f) lookFinger = t.fingerId;
+                    if (t.fingerId == lookFinger)
+                    {
+                        if (t.phase == TouchPhase.Moved) touchLook = t.deltaPosition * .12f;
+                        if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled) lookFinger = -1;
+                    }
+                }
             }
         }
 
@@ -496,17 +656,35 @@ namespace TacticalShooter
         void FinishReload()
         {
             int n=Mathf.Min(MagazineSize-ammo,reserve); ammo+=n; reserve-=n; reloading=false;
-            if (magazine != null) { magazine.gameObject.SetActive(true); magazine.localPosition = new Vector3(0,-.105f,-.08f); }
+            if (magazine != null) { magazine.gameObject.SetActive(true); magazine.localPosition = magazineStartPosition; }
             if (weaponRoot != null) weaponRoot.localRotation = Quaternion.Euler(0,0,-2);
         }
 
         void SpawnWave()
         {
             int count=Mathf.Min(4+wave*2,18);
+            List<Vector3> usedSpawnPositions = new List<Vector3>(count);
             for(int i=0;i<count;i++)
             {
-                float a=(i/(float)count)*Mathf.PI*2;
-                Vector3 pos=new Vector3(Mathf.Cos(a)*25,1.05f,Mathf.Sin(a)*25);
+                Vector3 pos = Vector3.zero;
+                bool foundPosition = false;
+                for (int attempt = 0; attempt < 100 && !foundPosition; attempt++)
+                {
+                    Vector3 candidate = new Vector3(Random.Range(-26f,26f),1.05f,Random.Range(-26f,26f));
+                    if (actor != null && (candidate - actor.position).sqrMagnitude < 18f * 18f) continue;
+                    bool overlapsSpawn = false;
+                    for (int j = 0; j < usedSpawnPositions.Count; j++)
+                        if ((candidate - usedSpawnPositions[j]).sqrMagnitude < 5f * 5f) { overlapsSpawn = true; break; }
+                    if (overlapsSpawn) continue;
+                    pos = candidate;
+                    foundPosition = true;
+                }
+                if (!foundPosition)
+                {
+                    float a = (i / (float)count) * Mathf.PI * 2f;
+                    pos = new Vector3(Mathf.Cos(a) * 25f,1.05f,Mathf.Sin(a) * 25f);
+                }
+                usedSpawnPositions.Add(pos);
                 var root=GameObject.CreatePrimitive(PrimitiveType.Capsule);
                 root.name="Hostile "+(i+1); root.transform.position=pos;
                 root.GetComponent<Renderer>().sharedMaterial=enemyMat;
@@ -547,6 +725,25 @@ namespace TacticalShooter
         {
             Transform root = e.root;
             Material armorMat = e.isHeavy ? heavyMat : enemyMat;
+
+            // Try to load the generated FBX soldier model
+            GameObject soldierPrefab = Resources.Load<GameObject>("Models/EnemySoldier");
+            if (soldierPrefab != null)
+            {
+                GameObject soldierGo = Instantiate(soldierPrefab, root);
+                soldierGo.name = "EnemySoldier_Model";
+                soldierGo.transform.localPosition = new Vector3(0, -1.13f, 0);
+                soldierGo.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+                soldierGo.transform.localScale = e.isHeavy ? new Vector3(1.25f, 1.25f, 1.25f) : Vector3.one;
+                // Wire up limb references for animation (best-effort)
+                e.leftArm  = soldierGo.transform.Find("Enemy_Root/Arm_L")  ?? soldierGo.transform.Find("Arm_L");
+                e.rightArm = soldierGo.transform.Find("Enemy_Root/Arm_R")  ?? soldierGo.transform.Find("Arm_R");
+                e.leftLeg  = soldierGo.transform.Find("Enemy_Root/Leg_L")  ?? soldierGo.transform.Find("Leg_L");
+                e.rightLeg = soldierGo.transform.Find("Enemy_Root/Leg_R")  ?? soldierGo.transform.Find("Leg_R");
+                return;
+            }
+
+            // Fallback to procedural model if FBX not found
             WeaponPart("Combat torso", PrimitiveType.Cube, root, new Vector3(0,.08f,0), e.isHeavy ? new Vector3(.82f,.68f,.42f) : new Vector3(.62f,.62f,.34f), armorMat);
             WeaponPart("Chest plate", PrimitiveType.Cube, root, new Vector3(0,.12f,.19f), new Vector3(.48f,.34f,.055f), wallMat);
             WeaponPart("Field backpack", PrimitiveType.Cube, root, new Vector3(0,.12f,-.23f), new Vector3(.42f,.48f,.18f), heavyMat);
@@ -590,16 +787,40 @@ namespace TacticalShooter
             if (grenadesRemaining <= 0 || Time.time < grenadeCooldown) return;
             grenadesRemaining--;
             grenadeCooldown = Time.time + .65f;
-            GameObject body = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            body.name = "Thrown fragmentation grenade";
-            body.transform.position = cam.transform.position + cam.transform.forward * .65f - cam.transform.right * .12f;
-            body.transform.localScale = Vector3.one * .22f;
-            body.GetComponent<Renderer>().sharedMaterial = grenadeMat;
-            body.GetComponent<SphereCollider>().radius = .5f;
+            GameObject body;
+            GameObject grenadePrefab = Resources.Load<GameObject>("Models/FragGrenade");
+            if (grenadePrefab != null)
+            {
+                body = Instantiate(grenadePrefab);
+                body.name = "Thrown fragmentation grenade";
+                body.transform.position = cam.transform.position + cam.transform.forward * .65f - cam.transform.right * .12f;
+                // Blender Z-up -> Unity Y-up (same convention as the soldier/crate models); it tumbles in flight anyway.
+                body.transform.rotation = Quaternion.Euler(-90f, 0f, 0f);
+                foreach (var existing in body.GetComponentsInChildren<Collider>()) Destroy(existing);
+                body.AddComponent<SphereCollider>().radius = .11f;
+            }
+            else
+            {
+                body = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                body.name = "Thrown fragmentation grenade";
+                body.transform.position = cam.transform.position + cam.transform.forward * .65f - cam.transform.right * .12f;
+                body.transform.localScale = Vector3.one * .22f;
+                body.GetComponent<Renderer>().sharedMaterial = grenadeMat;
+                body.GetComponent<SphereCollider>().radius = .5f;
+            }
             grenades.Add(new Grenade { root=body, velocity=cam.transform.forward*12f+Vector3.up*5.5f, detonateAt=Time.time+2.35f });
         }
 
-        void UpdateGrenades()
+        void HandleADS() {
+            if (Input.GetMouseButton(1) || touchFire) { // Right mouse button or touch fire used for ADS
+                isADS = true;
+                cam.fieldOfView = adsFOV;
+            } else {
+                isADS = false;
+                cam.fieldOfView = defaultFOV;
+            }
+        }
+        void Update()
         {
             for (int i=grenades.Count-1;i>=0;i--)
             {
@@ -691,7 +912,16 @@ namespace TacticalShooter
             if (audioSource != null && enemyShotClip != null) audioSource.PlayOneShot(enemyShotClip, .24f);
         }
 
-        void UpdateEnemies()
+        void HandleADS() {
+            if (Input.GetMouseButton(1) || touchFire) { // Right mouse button or touch fire used for ADS
+                isADS = true;
+                cam.fieldOfView = adsFOV;
+            } else {
+                isADS = false;
+                cam.fieldOfView = defaultFOV;
+            }
+        }
+        void Update()
         {
             Vector3 playerTarget = actor.position + Vector3.up * .55f;
             for(int i=enemies.Count-1;i>=0;i--)
@@ -787,7 +1017,16 @@ namespace TacticalShooter
             pickups.Add(supply);
         }
 
-        void UpdatePickups()
+        void HandleADS() {
+            if (Input.GetMouseButton(1) || touchFire) { // Right mouse button or touch fire used for ADS
+                isADS = true;
+                cam.fieldOfView = adsFOV;
+            } else {
+                isADS = false;
+                cam.fieldOfView = defaultFOV;
+            }
+        }
+        void Update()
         {
             for (int i = pickups.Count - 1; i >= 0; i--)
             {
@@ -824,6 +1063,19 @@ namespace TacticalShooter
                 hud=new GUIStyle(GUI.skin.label){fontSize=20,fontStyle=FontStyle.Bold,normal={textColor=Color.white}};
                 small=new GUIStyle(GUI.skin.label){fontSize=13,normal={textColor=new Color(.75f,.82f,.86f)}};
                 button=new GUIStyle(GUI.skin.button){fontSize=20,fontStyle=FontStyle.Bold};
+            }
+            if (Application.isMobilePlatform && !Application.isEditor && !paused && !gameOver)
+            {
+                float s = Mathf.Clamp(Screen.height * .095f, 54f, 88f);
+                GUI.color = new Color(1f,1f,1f,.72f);
+                GUI.Box(new Rect(Screen.width*.18f-s*.62f, Screen.height*.78f-s*.62f, s*1.24f, s*1.24f), "MOVE");
+                GUI.Box(new Rect(Screen.width-s*1.35f, Screen.height-s*1.35f, s*1.2f, s*1.2f), "FIRE");
+                GUI.Box(new Rect(Screen.width-s*2.55f, Screen.height-s*.95f, s, s*.72f), "SPRINT");
+                GUI.Box(new Rect(Screen.width-s*2.55f, Screen.height-s*1.85f, s, s*.72f), "RELOAD");
+                GUI.Box(new Rect(Screen.width-s*1.35f, Screen.height-s*2.5f, s, s*.72f), "GRENADE");
+                GUI.Box(new Rect(Screen.width-s*2.55f, Screen.height-s*2.75f, s, s*.65f), "WEAPON");
+                GUI.Box(new Rect(Screen.width-24-s*.72f, 18, s*.72f, s*.62f), "PAUSE");
+                GUI.color = Color.white;
             }
             if(damageFlash>0) GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture,ScaleMode.StretchToFill,false,0,new Color(.8f,.04f,.02f,damageFlash*1.8f),0,0);
             GUI.color=new Color(.025f,.04f,.055f,.8f); GUI.DrawTexture(new Rect(20,20,280,94),Texture2D.whiteTexture); GUI.color=Color.white;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build;
@@ -69,8 +70,10 @@ namespace TacticalStrike.EditorTools
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, AndroidId);
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
+            // ARM64 Android builds require IL2CPP. Keep both ABIs enabled so the APK
+            // runs on 32-bit legacy devices and current 64-bit phones.
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;
-            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.Mono2x);
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             PlayerSettings.allowedAutorotateToPortrait = false;
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
@@ -107,6 +110,23 @@ namespace TacticalStrike.EditorTools
             PlayerSettings.stripEngineCode = false;
             PlayerSettings.SplashScreen.backgroundColor = new Color(0.02f, 0.03f, 0.05f);
             QualitySettings.vSyncCount = 1;
+            var graphicsAsset = AssetDatabase.LoadMainAssetAtPath("ProjectSettings/GraphicsSettings.asset");
+            var graphicsSettings = new SerializedObject(graphicsAsset);
+            var runtimeShaders = graphicsSettings.FindProperty("m_AlwaysIncludedShaders");
+            foreach (string shaderName in new[] { "Standard", "Unlit/Color", "Sprites/Default", "Skybox/Procedural" })
+            {
+                Shader shader = Shader.Find(shaderName);
+                if (shader == null) continue;
+                bool alreadyIncluded = false;
+                for (int i = 0; i < runtimeShaders.arraySize; i++)
+                    if (runtimeShaders.GetArrayElementAtIndex(i).objectReferenceValue == shader) alreadyIncluded = true;
+                if (!alreadyIncluded)
+                {
+                    int index = runtimeShaders.arraySize++;
+                    runtimeShaders.GetArrayElementAtIndex(index).objectReferenceValue = shader;
+                }
+            }
+            graphicsSettings.ApplyModifiedProperties();
             AssetDatabase.SaveAssets();
             Debug.Log("Project configured for " + ProductName);
         }
